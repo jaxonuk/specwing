@@ -18,13 +18,12 @@ export const SITE = {
 
 export const VERSION = '0.1.0';
 export const REPO = 'https://github.com/jaxonuk/specwing';
-const R = `${REPO}/releases/download/v${VERSION}`;
-
-// GitHub Releases. Publish with scripts/publish-release.ps1 at the repo root.
+// Builds are committed to release/<version>/ on main and served through GitHub's raw links.
+const R = `${REPO}/raw/refs/heads/main/release/${VERSION}`;
 export const DOWNLOADS = {
   installer: `${R}/Specwing-${VERSION}-win-x64-setup.exe`,
   portable: `${R}/Specwing-${VERSION}-win-x64-portable.exe`,
-  releases: `${REPO}/releases`,
+  releases: `${REPO}/tree/main/release/${VERSION}`,
   installerSha: 'd9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326',
   portableSha: 'a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0'
 };

@@ -2,8 +2,8 @@
 (() => {
   // Put the real download URLs here when the build is published.
   const DOWNLOADS = {
-    installer: '', // e.g. https://github.com/<you>/specwing/releases/download/v0.1.0/Specwing-0.1.0-win-x64-setup.exe
-    portable: ''   // e.g. .../Specwing-0.1.0-win-x64-portable.exe
+    installer: 'https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-setup.exe',
+    portable: 'https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-portable.exe'
   };
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jaxonuk/specwing/releases/download/v0.1.0/Specwing-0.1.0-win-x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2011%20x64-4C6FFF?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <a href="https://github.com/jaxonuk/specwing/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jaxonuk/specwing?include_prereleases&style=for-the-badge&color=1B1F26&label=release"></a>
+  <a href="https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2011%20x64-4C6FFF?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <img alt="Version 0.1.0 beta" src="https://img.shields.io/badge/version-0.1.0%20beta-1B1F26?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -25,8 +25,8 @@
 
 | | File | Size | SHA-256 |
 |---|---|---|---|
-| **Installer** (recommended) | [Specwing-0.1.0-win-x64-setup.exe](https://github.com/jaxonuk/specwing/releases/download/v0.1.0/Specwing-0.1.0-win-x64-setup.exe) | 99 MB | `d9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326` |
-| **Portable** (no install) | [Specwing-0.1.0-win-x64-portable.exe](https://github.com/jaxonuk/specwing/releases/download/v0.1.0/Specwing-0.1.0-win-x64-portable.exe) | 91 MB | `a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0` |
+| **Installer** (recommended) | [Specwing-0.1.0-win-x64-setup.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-setup.exe) | 99 MB | `d9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326` |
+| **Portable** (no install) | [Specwing-0.1.0-win-x64-portable.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-portable.exe) | 91 MB | `a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0` |
 
 Beta for **Windows 11 x64**. You also need [Git for Windows](https://git-scm.com/download/win) on your `PATH`; Microsoft Edge (built in) or Google Chrome runs the browser checks.
 
@@ -35,7 +35,7 @@ Beta for **Windows 11 x64**. You also need [Git for Windows](https://git-scm.com
 > Get-FileHash .\Specwing-0.1.0-win-x64-setup.exe -Algorithm SHA256
 > ```
 
-All versions and release notes: [Releases](https://github.com/jaxonuk/specwing/releases).
+Build files and `release-manifest.json`: [`release/0.1.0`](release/0.1.0). Release notes: [`docs/releases/v0.1.0.md`](docs/releases/v0.1.0.md).
 
 ## How it works
 
