@@ -1,0 +1,3 @@
+# Keeps this folder its own pnpm workspace, separate from the Electron app at the repo root.
+packages:
+  - '.'
