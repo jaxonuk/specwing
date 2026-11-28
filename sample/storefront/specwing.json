@@ -1,0 +1,30 @@
+{
+  "$comment": "Repository-approved checks. Specwing reads this file from the task's base revision, so a worker cannot change the checks that judge its own patch.",
+  "checks": [
+    {
+      "id": "unit",
+      "label": "Unit and cart API tests",
+      "kind": "command",
+      "command": ["node", "--test", "--test-reporter=spec", "tests/*.test.ts"],
+      "criteria": ["AC-3"],
+      "required": true
+    },
+    {
+      "id": "browser",
+      "label": "Browser flows (Chromium)",
+      "kind": "browser",
+      "flows": "tests/e2e",
+      "criteria": ["AC-1", "AC-2", "AC-4"],
+      "required": true
+    }
+  ],
+  "start": { "command": ["node", "src/server.ts"], "readyPath": "/__health", "revisionPath": "/__revision" },
+  "protectedPaths": ["specwing.json"],
+  "staging": {
+    "kind": "local",
+    "environment": "Local staging",
+    "requiredChecks": ["unit", "browser"],
+    "trigger": "branch",
+    "smokeFlow": "tests/e2e"
+  }
+}

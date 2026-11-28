@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Classic Tee · Northwind Apparel</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header><strong>Northwind Apparel</strong><span class="rev">build {{REVISION}}</span></header>
+    <main>
+      <div class="swatch" id="hero" aria-hidden="true"></div>
+      <section>
+        <h1 id="name">Classic Tee</h1>
+        <p class="price" id="price"></p>
+        <h2>Color</h2>
+        <div id="colors" class="options" role="radiogroup" aria-label="Color"></div>
+        <h2>Size</h2>
+        <div id="sizes" class="options" role="radiogroup" aria-label="Size"></div>
+        <p id="message" role="status"></p>
+        <button id="add-to-cart" class="primary">Add to cart</button>
+        <h2>Cart</h2>
+        <ul id="cart-lines"></ul>
+      </section>
+    </main>
+    <script src="/static/picker.js"></script>
+  </body>
+</html>
