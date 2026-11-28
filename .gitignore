@@ -1,0 +1,11 @@
+node_modules/
+out/
+release/
+*.log
+.specwing-data/
+.env
+.env.*
+Claude outputs/
+Specwing-Brand-Kit/
+video-output/
+build/

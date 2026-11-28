@@ -1,0 +1,16 @@
+{
+  "name": "Size picker respects stock per color",
+  "steps": [
+    { "do": "goto", "path": "/products/classic-tee" },
+    { "do": "click", "selector": "[data-color=\"Black\"]" },
+    { "expect": "disabled", "selector": "[data-size=\"M\"]", "criteria": ["AC-1"], "describe": "Black / M (zero stock) cannot be selected" },
+    { "do": "screenshot", "name": "black-variant", "criteria": ["AC-1"] },
+    { "do": "click", "selector": "[data-color=\"White\"]" },
+    { "expect": "enabled", "selector": "[data-size=\"M\"]", "criteria": ["AC-2"], "describe": "After switching to White, in-stock size M is selectable" },
+    { "do": "click", "selector": "[data-size=\"M\"]" },
+    { "do": "screenshot", "name": "white-variant", "criteria": ["AC-2"] },
+    { "do": "click", "selector": "#add-to-cart" },
+    { "expect": "text", "selector": "#cart-lines", "contains": "White / M × 1", "criteria": ["AC-4"], "describe": "Cart contains White / M" },
+    { "do": "screenshot", "name": "cart-white-m", "criteria": ["AC-4"] }
+  ]
+}

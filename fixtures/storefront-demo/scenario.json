@@ -1,0 +1,51 @@
+{
+  "$comment": "Deterministic fixture scenario for the offline demo. Every role output below is SIMULATED and labeled as such in the app. Git operations, checks, browser runs and local staging are real.",
+  "match": ["sold-out", "sold out", "size picker"],
+  "ticket": {
+    "title": "Hide sold-out sizes",
+    "brief": "Customers can add sold-out sizes to their cart. Fix the size picker and the cart check. Make sure switching colors still works."
+  },
+  "analyst": {
+    "title": "Hide sold-out sizes",
+    "summary": "The product page (public/picker.js) renders every size as selectable regardless of stock, and CartService.add (src/cart.ts) never consults Inventory. Stock is per color and size, so availability must be recomputed when the color changes.",
+    "candidateFiles": ["public/picker.js", "src/cart.ts", "src/server.ts", "src/inventory.ts"],
+    "criteria": [
+      { "id": "AC-1", "behavior": "When Black / M has zero stock, that size cannot be selected for Black", "evidenceNeeded": "Browser test at the candidate revision plus a screenshot of the Black variant", "visual": true },
+      { "id": "AC-2", "behavior": "Changing the color to White makes its in-stock size M selectable", "evidenceNeeded": "Interaction trace that switches color and asserts the control is enabled", "visual": true },
+      { "id": "AC-3", "behavior": "A cart opened before the final unit sold does not accept an unavailable variant", "evidenceNeeded": "Cart API integration test against the sample app and an asserted domain error", "visual": false },
+      { "id": "AC-4", "behavior": "The buyer can complete a normal add-to-cart action for White / M", "evidenceNeeded": "Browser assertion on the cart contents using the in-stock variant", "visual": true }
+    ],
+    "question": {
+      "topic": "Unavailable inventory",
+      "question": "How should a sold-out size appear on the product page?",
+      "choices": ["Show it disabled and struck through", "Hide it completely"],
+      "default": "Show it disabled and struck through"
+    }
+  },
+  "plan": {
+    "summary": "UI and business logic change: analyst, developer, QA, reviewer, reporter.",
+    "steps": [
+      { "role": "developer", "work": "Enforce stock in CartService.add with a VARIANT_UNAVAILABLE domain error; disable sold-out sizes per selected color in the picker." },
+      { "role": "qa", "work": "Add cart API integration tests and a browser flow covering AC-1, AC-2 and AC-4." },
+      { "role": "reviewer", "work": "Check the patch against the ticket and acceptance list." }
+    ]
+  },
+  "attempts": [
+    {
+      "dir": "attempt-1",
+      "summary": "Added a stock check to CartService.add, disabled sold-out sizes in the picker, and added cart API tests plus a browser flow.",
+      "commit": "Disable sold-out sizes and reject unavailable variants in the cart"
+    }
+  ],
+  "repairs": [
+    {
+      "dir": "repair-1",
+      "summary": "The picker only ever set disabled = true, so a size disabled for Black stayed disabled after switching to White. It now recomputes disabled from the selected color's stock on every render.",
+      "commit": "Recompute size availability when the color changes"
+    }
+  ],
+  "review": {
+    "summary": "The change matches the ticket and the agreed acceptance list. The cart check is enforced server-side, so a stale page cannot add an unavailable variant. No blocking findings.",
+    "findings": []
+  }
+}

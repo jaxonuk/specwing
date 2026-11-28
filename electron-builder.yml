@@ -1,0 +1,44 @@
+appId: dev.specwing.desktop
+productName: Specwing
+copyright: Copyright © 2026 Specwing
+directories:
+  output: release/${version}
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+extraResources:
+  - from: fixtures
+    to: fixtures
+  - from: sample
+    to: sample
+  - from: build/icon.png
+    to: build/icon.png
+  - from: build/splash
+    to: build/splash
+asar: true
+asarUnpack:
+  - "node_modules/playwright-core/**"
+npmRebuild: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: ${productName}-${version}-win-x64-${target}.${ext}
+  # Signing: set CSC_LINK / CSC_KEY_PASSWORD in the build environment. Never commit them.
+  signAndEditExecutable: true
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createStartMenuShortcut: true
+  createDesktopShortcut: true
+  shortcutName: Specwing
+  artifactName: ${productName}-${version}-win-x64-setup.${ext}
+portable:
+  artifactName: ${productName}-${version}-win-x64-portable.${ext}
+publish: null

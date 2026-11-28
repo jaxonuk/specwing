@@ -1,0 +1,8 @@
+packages:
+  - '.'
+# electron-builder packages a flat node_modules more reliably than pnpm's symlinked layout.
+nodeLinker: hoisted
+autoInstallPeers: true
+onlyBuiltDependencies:
+  - electron
+  - esbuild
