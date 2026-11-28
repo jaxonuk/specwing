@@ -1,0 +1,31 @@
+{
+  "product": "Specwing",
+  "slug": "specwing",
+  "version": "0.1.0",
+  "builtAt": "2026-11-28T10:00:15.410Z",
+  "platform": "win32-x64",
+  "toolchain": {
+    "electron": "39.2.0",
+    "node": "24.19.0",
+    "git": "git version 2.55.0.windows.3",
+    "pnpm": null
+  },
+  "signing": "Unsigned. Windows SmartScreen will warn on first launch.",
+  "outputs": [
+    {
+      "file": "Specwing-0.1.0-win-x64-portable.exe",
+      "bytes": 95222547,
+      "sha256": "a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0"
+    },
+    {
+      "file": "Specwing-0.1.0-win-x64-setup.exe",
+      "bytes": 103932010,
+      "sha256": "d9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326"
+    },
+    {
+      "file": "Specwing-0.1.0-win-x64-setup.exe.blockmap",
+      "bytes": 109378,
+      "sha256": "b5233fc4799de43a8d739546f85c41ea29b9d591c88a604fe8e31f42003e852f"
+    }
+  ]
+}
