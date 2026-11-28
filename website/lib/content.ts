@@ -1,31 +1,18 @@
-// Fill these in when the Windows build is published.
-export const VERSION = '0.1.0';
-export const REPO = 'https://github.com/jaxonuk/specwing';
-const R = `${REPO}/releases/download/v${VERSION}`;
-
-// GitHub Releases. Publish with scripts/publish-release.ps1 at the repo root.
-export const DOWNLOADS = {
-  installer: `${R}/Specwing-${VERSION}-win-x64-setup.exe`,
-  portable: `${R}/Specwing-${VERSION}-win-x64-portable.exe`,
-  releases: `${REPO}/releases`
-};
-
 export const NAV = [
-  { href: '#film', label: 'Film' },
-  { href: '#tour', label: 'Product' },
-  { href: '#proof', label: 'Acceptance record' },
-  { href: '#studio', label: 'Studio' },
-  { href: '#features', label: 'Skills & MCP' },
-  { href: '#faq', label: 'FAQ' }
+  { href: '/#tour', label: 'Product' },
+  { href: '/#proof', label: 'Proof' },
+  { href: '/#studio', label: 'Studio' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/changelog', label: 'Changelog' }
 ];
 
 export const TOUR = [
-  { label: 'Assign', title: 'Describe the ticket in plain language', body: 'Pick the repository, say what should change, and choose what done means: a pull request, a deploy to staging or a local patch. Then press Assign.', img: '/assets/assign.webp', w: 1600, h: 900, alt: 'Assign task dialog with the ticket text and the Deliver to staging option selected' },
-  { label: 'Acceptance', title: 'Criteria before code', body: 'An analyst agent reads the ticket and the repository, then writes observable acceptance criteria. When your answer would change what ships, Specwing asks once and can save it as a repository rule.', img: '/assets/decision.webp', w: 1600, h: 794, alt: 'Task view asking how a sold-out size should appear, above the acceptance criteria' },
-  { label: 'Repair', title: 'Real checks, automatic repair', body: 'Work happens in an isolated Git worktree. Your repository’s own checks run, including real browser flows. When one fails, the failure and its evidence go back to the agent for another round.', img: '/assets/repair.webp', w: 1600, h: 900, alt: 'Task repairing: one criterion passed, one failed, with the code diff alongside' },
-  { label: 'Deliver', title: 'Proof you can paste into the PR', body: 'Every criterion links to the check, screenshot and revision that verified it. Copy the acceptance record into your pull request as GitHub Markdown.', img: '/assets/delivered.webp', w: 1600, h: 800, alt: 'Delivered task with 4 of 4 criteria verified at revision ef63752' },
-  { label: 'Studio', title: 'See who is doing what', body: 'Agents sit in their role’s room, from Planning and Build to QA and Shipping. Live work shows each job, and a question mark appears when a task needs you.', img: '/assets/studio.webp', w: 1440, h: 900, alt: 'Studio pixel office with agents at desks and a live work panel' },
-  { label: 'Dashboard', title: 'Usage you can account for', body: 'Tokens, cache reads, spend and runs over the last 14 days, by agent, provider, model and repository, next to task and job status.', img: '/assets/dashboard.webp', w: 1440, h: 1000, alt: 'Dashboard with token, spend and run totals and a tokens-per-day chart' }
+  { label: 'Assign', title: 'Say it the way you would to a teammate', body: 'Pick a repository, describe the change in plain words, and decide where it should land: a pull request, a staging deploy or a local patch. One click on Assign and the ticket has an owner.', img: '/assets/assign.webp', w: 1600, h: 900, alt: 'Assign task dialog with the ticket text and the Deliver to staging option selected' },
+  { label: 'Acceptance', title: 'Agree on done before a line is written', body: 'An analyst agent reads the ticket and the codebase, then writes acceptance criteria you can observe. If an answer would change what ships, Specwing asks you once and can remember it as a repository rule.', img: '/assets/decision.webp', w: 1600, h: 794, alt: 'Task view asking how a sold-out size should appear, above the acceptance criteria' },
+  { label: 'Repair', title: 'Failures become the next instruction', body: 'Work happens in its own Git worktree. Your repository’s checks run, real browser flows included. When something fails, the failure and its evidence go straight back to the agent for another round.', img: '/assets/repair.webp', w: 1600, h: 900, alt: 'Task repairing: one criterion passed, one failed, with the code diff alongside' },
+  { label: 'Deliver', title: 'A change that arrives with its receipts', body: 'Every criterion links to the check, the screenshot and the exact revision that satisfied it. Copy the record into the pull request as GitHub Markdown and review the proof, not just the diff.', img: '/assets/delivered.webp', w: 1600, h: 800, alt: 'Delivered task with 4 of 4 criteria verified at revision ef63752' },
+  { label: 'Studio', title: 'See your whole team at a glance', body: 'Agents sit in their role’s room, from Planning and Build to QA and Shipping. Live work shows every job in flight, and a question mark appears the moment a task needs you.', img: '/assets/studio.webp', w: 1440, h: 900, alt: 'Studio pixel office with agents at desks and a live work panel' },
+  { label: 'Dashboard', title: 'Know what every run cost', body: 'Tokens, cache reads, spend and runs across the last 14 days, broken down by agent, provider, model and repository, beside the status of every task and job.', img: '/assets/dashboard.webp', w: 1440, h: 1000, alt: 'Dashboard with token, spend and run totals and a tokens-per-day chart' }
 ];
 
 export const CRITERIA = [
@@ -36,9 +23,9 @@ export const CRITERIA = [
 ];
 
 export const PRINCIPLES = [
-  { icon: 'shield', title: 'The runner decides, not the model', body: 'Model output proposes work. Whether a check passed or a pull request exists comes only from the system that did it.' },
-  { icon: 'branch', title: 'Checks come from the base revision', body: 'The check list is read from the commit the task started on. If an agent edits it, or your CI workflows, the edit is reverted.' },
-  { icon: 'browser', title: 'Real browser flows', body: 'Agents describe flows step by step: open, click, expect, screenshot. The runner plays them against the candidate’s own build in Edge or Chrome.' }
+  { icon: 'shield', title: 'The runner decides, not the model', body: 'A model can claim anything. Whether a check passed, a branch exists or staging serves the right revision is reported only by the system that did the work.' },
+  { icon: 'branch', title: 'The goalposts stay put', body: 'Checks are read from the commit the task started on. If an agent edits them, or your CI workflows, the edit is reverted before anything is judged.' },
+  { icon: 'browser', title: 'Real browsers, real clicks', body: 'Agents describe flows step by step: open, click, expect, screenshot. The runner plays them in Edge or Chrome against the candidate’s own build.' }
 ] as const;
 
 export const ROOMS = [
@@ -55,21 +42,79 @@ export const QUICK_ACTIONS = ['Fix a bug', 'Build a UI feature', 'Design a scree
 export const PROVIDERS = ['Claude Code', 'Codex', 'Google Antigravity CLI'];
 
 export const COMPARE = [
-  { q: 'What does done mean?', a: 'Whatever the summary says', b: 'Observable acceptance criteria, written first' },
-  { q: 'Who decides a check passed?', a: 'The model, reporting on itself', b: 'The runner that ran the check' },
-  { q: 'Where does the work happen?', a: 'Often your working copy', b: 'An isolated Git worktree per task' },
-  { q: 'What happens when a check fails?', a: 'You notice and prompt again', b: 'Automatic repair rounds with the evidence' },
-  { q: 'Can it weaken the tests?', a: 'It can edit them', b: 'Edits to checks and CI are reverted' },
-  { q: 'What do you get back?', a: 'A diff', b: 'A diff plus an acceptance record' }
+  { q: 'What does done mean?', a: 'Whatever the summary says', b: 'Observable acceptance criteria, agreed first' },
+  { q: 'Who decides a check passed?', a: 'The model, grading itself', b: 'The runner that actually ran it' },
+  { q: 'Where does the work happen?', a: 'Often your working copy', b: 'Its own Git worktree and branch' },
+  { q: 'What happens when a check fails?', a: 'You notice, then prompt again', b: 'Automatic repair rounds, evidence attached' },
+  { q: 'Can it weaken the tests?', a: 'Nothing stops it', b: 'Edits to checks and CI are reverted' },
+  { q: 'What do you get back?', a: 'A diff and a promise', b: 'A diff and an acceptance record' }
 ];
 
 export const FAQ = [
   { q: 'Which platforms does Specwing run on?', a: 'The beta runs on Windows 11 x64 with Git for Windows on your PATH. Microsoft Edge or Google Chrome runs the browser checks headless; Edge ships with Windows.' },
   { q: 'Which coding agents can I use?', a: 'Claude Code, Codex and Google Antigravity CLI. A bundled demo fixture lets you try the whole flow offline before you connect one.' },
-  { q: 'Will it touch my working copy or branches?', a: 'Each task and job works in its own Git worktree on a specwing branch. Discarding a job removes its worktree and branch. Your folder and your own branches are never deleted.' },
-  { q: 'Can I limit what an agent is allowed to do?', a: 'Yes. Each agent has permissions for reading, editing, deleting, running commands, web access, MCP tools, checks, review and reports. Specwing enforces them per run, and restores files deleted without permission before committing.' },
+  { q: 'Will it touch my working copy or branches?', a: 'No. Each task and job works in its own Git worktree on a specwing branch. Discarding a job removes its worktree and branch; your folder and your own branches are never deleted.' },
+  { q: 'Can I limit what an agent is allowed to do?', a: 'Yes. Each agent has permissions for reading, editing, deleting, running commands, web access, MCP tools, checks, review and reports. Specwing enforces them on every run and restores files deleted without permission before committing.' },
   { q: 'How do skills and MCP servers reach the agents?', a: 'Claude Code gets skills in the worktree and MCP servers through a per-run config. Codex gets them as config overrides. Injected skill folders are removed before anything is committed.' },
-  { q: 'Where do the token and cost numbers come from?', a: 'From what Claude Code and Codex report for each run. Specwing does not estimate them.' }
+  { q: 'Is it free?', a: 'Yes. Every feature is free while Specwing is in beta. Paid plans arrive with version 1.0, and you will see the details on the pricing page well before anything changes.' }
+];
+
+/* ---------------- pricing ---------------- */
+// Pro and Max prices are planned figures for after the beta. Edit them here.
+export const PLANS = [
+  {
+    id: 'free', name: 'Free', blurb: 'Everything you need to ship your first proven change.',
+    monthly: 0, yearly: 0,
+    cta: 'Download free', highlight: false,
+    features: [
+      'Full ticket-to-PR pipeline', 'Acceptance records for every delivery', 'Up to 3 agents', '1 connected repository',
+      'Local patch and Local staging delivery', 'Offline demo fixture', 'Community support on GitHub'
+    ]
+  },
+  {
+    id: 'pro', name: 'Pro', blurb: 'For developers who hand off real work every day.',
+    monthly: 19, yearly: 190,
+    cta: 'Start free in beta', highlight: true,
+    features: [
+      'Everything in Free', 'Unlimited agents and repositories', 'Pull request delivery through GitHub',
+      'Studio and direct agent jobs', 'Skills & MCP loadouts per agent', 'Usage dashboard', 'Priority issue triage'
+    ]
+  },
+  {
+    id: 'max', name: 'Max', blurb: 'For studios running many tickets in parallel.',
+    monthly: 49, yearly: 490,
+    cta: 'Start free in beta', highlight: false,
+    features: [
+      'Everything in Pro', 'Parallel tasks across repositories', 'Shared playbook rules', 'Pilot metrics export',
+      'Custom permission presets', 'Early access to new providers', 'Direct support channel'
+    ]
+  }
+] as const;
+
+export const PRICING_FAQ = [
+  { q: 'Why is everything free right now?', a: 'Specwing is in beta. We would rather have you ship real tickets with it and tell us what breaks than meter features while the product is still settling.' },
+  { q: 'Do I pay for model usage through Specwing?', a: 'No. Specwing drives the coding assistant you already use, such as Claude Code or Codex, with your own sign-in. Model usage is billed by that provider, and the Dashboard shows what each run reported.' },
+  { q: 'What happens to my setup when paid plans start?', a: 'Your repositories, agents, rules and history stay where they are: on your machine. If you are above the Free limits, you choose a plan or keep working within them.' },
+  { q: 'Is my code sent to Specwing?', a: 'No. Specwing runs on your computer and stores its data under %APPDATA%\\Specwing. Code reaches only the provider CLI you connect, under that provider’s terms.' }
+];
+
+/* ---------------- changelog ---------------- */
+export const CHANGELOG = [
+  {
+    version: '0.1.0', date: '2026-11-28', title: 'First public beta',
+    items: [
+      'Ticket-to-tested-change pipeline: acceptance criteria first, isolated worktree per task, repository checks with real browser flows, automatic repair, delivery as a patch, to Local staging or as a pull request.',
+      'Acceptance record for every delivery, exportable as GitHub Markdown.',
+      'Studio: a 2D pixel office for your agents (Ctrl+2).',
+      'Hire agents with enforced permissions and presets from Viewer to Admin.',
+      'Direct agent jobs on their own specwing/job-* branches.',
+      'Skills & MCP with per-agent loadouts (Ctrl+3).',
+      'Quick actions for common work (Ctrl+Shift+A).',
+      'Dashboard for tokens, spend and runs (Ctrl+0).',
+      'Project terminal per repository.',
+      'Works with Claude Code, Codex and Google Antigravity CLI; offline demo fixture included.'
+    ]
+  }
 ];
 
 export const WING_PATH =

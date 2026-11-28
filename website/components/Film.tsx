@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import SplitHeading from './SplitHeading';
 
 export default function Film() {
   const [playing, setPlaying] = useState(false);
@@ -54,9 +55,9 @@ export default function Film() {
 
   return (
     <section className={`film wrap${playing ? ' is-playing' : ''}`} id="film">
-      <div className="film__head reveal">
-        <h2 className="h2">See it in 48 seconds.</h2>
-        <p className="lead">From the first sentence of a ticket to an acceptance record you can paste into a pull request.</p>
+      <div className="film__head">
+        <SplitHeading text="Ticket to proof in 48 seconds." />
+        <p className="lead reveal">Watch one sentence become a change with four verified criteria. The failed check and the repair are part of the show.</p>
       </div>
       <div className="film__stage" ref={stageRef}>
         <div className="film__glow" aria-hidden="true" />

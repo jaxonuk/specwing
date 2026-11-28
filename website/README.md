@@ -2,6 +2,9 @@
 
 Marketing site for Specwing. Next.js App Router + TypeScript, no UI libraries. All motion is CSS, SVG and one canvas.
 
+Pages: `/` (home), `/pricing`, `/changelog`, `/terms`, `/privacy`, plus a custom 404.
+SEO: per-page metadata and canonical URLs, Open Graph and Twitter cards, JSON-LD (Organization, SoftwareApplication, FAQPage, VideoObject), `/robots.txt`, `/sitemap.xml` and `/manifest.webmanifest` generated from `app/robots.ts`, `app/sitemap.ts` and `app/manifest.ts`.
+
 ```
 website/
 ├─ app/
@@ -16,7 +19,8 @@ website/
 │  ├─ Tour.tsx          auto-advancing product tabs with progress bars
 │  ├─ AcceptanceRecord.tsx  criteria verify one by one when visible
 │  ├─ Faq.tsx, Nav.tsx, Effects.tsx (scroll reveal, magnetic buttons, card spotlight, parallax)
-├─ lib/content.ts       all copy, tour data, download links
+├─ lib/site.ts          site URL, version, download links, legal details
+├─ lib/content.ts       all copy: tour, FAQ, plans and prices, changelog
 └─ public/assets, public/video
 ```
 
@@ -50,7 +54,11 @@ Set `NEXT_PUBLIC_SITE_URL` (for example `https://specwing.dev`) in the Vercel pr
 
 ## Before launch
 
-- Download links: `DOWNLOADS` in `lib/content.ts`.
+- **Site URL:** set `NEXT_PUBLIC_SITE_URL` (e.g. `https://specwing.dev`) in Vercel → Settings → Environment Variables. Without it the site falls back to the Vercel production domain. Sitemap, robots and canonical URLs use it.
+- **Legal details:** replace the bracketed values in `LEGAL` in `lib/site.ts` (entity, email, address, jurisdiction). Have the Terms and Privacy pages reviewed by a lawyer; they are a starting draft.
+- **Prices:** Pro and Max prices and plan limits are in `PLANS` in `lib/content.ts`. They are shown as "after 1.0" prices; everything is $0 during the beta.
+- **Releases:** add each new version to `CHANGELOG` in `lib/content.ts` and bump `VERSION` in `lib/site.ts`; download links follow it.
+- **Search Console:** after deploying, submit `https://your-domain/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 - The acceptance record in "Not just coded. Proven." is illustrative; AC-3 and AC-4 wording and the evidence labels are examples.
 - New film: replace `public/video/specwing-ad.mp4` (H.264 + AAC, `-movflags +faststart`) and `public/video/poster.jpg`.
 

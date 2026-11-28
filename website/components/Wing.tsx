@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { WING_PATH } from '@/lib/content';
 
 /** The Specwing mark: outline draws in, fills cobalt, then each vane lights in turn — three agents, one root. */
-export default function Wing() {
+export default function Wing({ children }: { children?: React.ReactNode }) {
   const ref = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -19,9 +19,9 @@ export default function Wing() {
   }, []);
 
   return (
-    <div className="hero__mark" aria-hidden="true">
-      <div className="hero__beams" />
-      <svg viewBox="-60 -60 240 208" className="wing" ref={ref}>
+    <div className="hero__mark">
+      <div className="hero__beams" aria-hidden="true" />
+      <svg viewBox="-60 -60 240 208" className="wing" ref={ref} aria-hidden="true">
         <defs>
           <radialGradient id="halo" cx="50%" cy="55%" r="50%">
             <stop offset="0%" stopColor="#4C6FFF" stopOpacity=".6" />
@@ -61,6 +61,7 @@ export default function Wing() {
           <path className="wing__vane" clipPath="url(#v3)" style={{ ['--vd' as string]: '2.4s' }} d={WING_PATH} />
         </g>
       </svg>
+      {children}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { TOUR } from '@/lib/content';
+import SplitHeading from './SplitHeading';
 
 const DUR = 6000;
 
@@ -55,9 +56,9 @@ export default function Tour() {
 
   return (
     <section className="tour wrap" id="tour" ref={secRef}>
-      <div className="reveal">
-        <h2 className="h2">One ticket in. One proven change out.</h2>
-        <p className="lead">You describe the work and choose where it should end up. Specwing owns every step after that, and only stops when it needs a decision from you.</p>
+      <div>
+        <SplitHeading text="One ticket in. One proven change out." />
+        <p className="lead reveal">Describe the work and where it should land. Specwing runs everything after that and only interrupts you when a decision is genuinely yours.</p>
       </div>
       <div className={`tabs${running ? '' : ' is-paused'}`} role="tablist" aria-label="Product tour" onKeyDown={onKey} {...hold}>
         {TOUR.map((x, i) => (

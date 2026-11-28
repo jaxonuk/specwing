@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 
 /** Page-wide progressive enhancement for server-rendered markup:
  *  scroll reveals (.reveal), magnetic buttons (.magnetic), card spotlights (.card) and parallax ([data-speed]). */
 export default function Effects() {
+  const pathname = usePathname();
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fine = window.matchMedia('(pointer: fine)').matches;
@@ -54,6 +56,6 @@ export default function Effects() {
       cleanups.push(() => window.removeEventListener('scroll', on));
     }
     return () => cleanups.forEach((f) => f());
-  }, []);
+  }, [pathname]);
   return null;
 }

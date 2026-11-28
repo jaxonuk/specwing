@@ -1,34 +1,68 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import Backdrop from '@/components/Backdrop';
+import Nav from '@/components/Nav';
+import Footer from '@/components/Footer';
+import Effects from '@/components/Effects';
+import JsonLd from '@/components/JsonLd';
+import { REPO, SITE, SITE_URL } from '@/lib/site';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-inter', display: 'swap' });
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+const inter = Inter({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-inter', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'Specwing — From ticket to tested pull request',
-  description: 'Specwing is a desktop app that takes a ticket, writes acceptance criteria, works in an isolated worktree, runs your real checks, repairs what fails and hands back a tested change.',
-  icons: { icon: '/assets/mark.svg' },
+  title: { default: `${SITE.name} — ${SITE.tagline.replace(/\.$/, '')}`, template: `%s · ${SITE.name}` },
+  description: SITE.description,
+  applicationName: SITE.name,
+  keywords: SITE.keywords,
+  authors: [{ name: SITE.name, url: SITE_URL }],
+  creator: SITE.name,
+  category: 'technology',
+  alternates: { canonical: '/' },
+  icons: { icon: [{ url: '/assets/mark.svg', type: 'image/svg+xml' }, { url: '/assets/icon-192.png', sizes: '192x192' }], apple: '/assets/apple-touch-icon.png' },
+  manifest: '/manifest.webmanifest',
   openGraph: {
-    title: 'Specwing — From ticket to tested pull request',
-    description: 'Assign the ticket. Get back a tested change.',
-    images: ['/assets/og.jpg'],
-    type: 'website'
+    type: 'website',
+    siteName: SITE.name,
+    url: '/',
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: 'Assign the ticket. Get back a tested change, with proof attached.',
+    images: [{ url: '/assets/og.jpg', width: 1200, height: 630, alt: 'Specwing' }],
+    locale: 'en_US'
   },
-  twitter: { card: 'summary_large_image', images: ['/assets/og.jpg'] }
+  twitter: {
+    card: 'summary_large_image',
+    title: `${SITE.name} — ${SITE.tagline}`,
+    description: 'Assign the ticket. Get back a tested change, with proof attached.',
+    images: ['/assets/og.jpg']
+  },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-video-preview': -1, 'max-snippet': -1 } },
+  formatDetection: { telephone: false, email: false, address: false }
 };
 
-export const viewport: Viewport = { themeColor: '#0D0F13' };
+export const viewport: Viewport = { themeColor: '#0D0F13', colorScheme: 'dark' };
+
+const org = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: SITE.name,
+  url: SITE_URL,
+  logo: `${SITE_URL}/assets/icon-512.png`,
+  sameAs: [REPO]
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <body>
+        <JsonLd data={org} />
+        <a className="skip" href="#main">Skip to content</a>
         <Backdrop />
-        {children}
+        <Nav />
+        <main id="main">{children}</main>
+        <Footer />
+        <Effects />
       </body>
     </html>
   );
