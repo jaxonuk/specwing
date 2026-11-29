@@ -50,11 +50,11 @@ vercel            # preview
 vercel --prod     # production
 ```
 
-Set `NEXT_PUBLIC_SITE_URL` (for example `https://specwing.dev`) in the Vercel project so social previews use absolute image URLs.
+The production domain is `https://specwing.co` (set in `lib/site.ts`). `NEXT_PUBLIC_SITE_URL` can override it, e.g. for a preview deployment.
 
 ## Before launch
 
-- **Site URL:** set `NEXT_PUBLIC_SITE_URL` (e.g. `https://specwing.dev`) in Vercel → Settings → Environment Variables. Without it the site falls back to the Vercel production domain. Sitemap, robots and canonical URLs use it.
+- **Site URL:** production builds use `https://specwing.co`. Add `specwing.co` (and `www.specwing.co` redirecting to it) under Vercel → Settings → Domains. Set `NEXT_PUBLIC_SITE_URL` only to override it. Sitemap, robots and canonical URLs use it.
 - **Legal details:** replace the bracketed values in `LEGAL` in `lib/site.ts` (entity, email, address, jurisdiction). Have the Terms and Privacy pages reviewed by a lawyer; they are a starting draft.
 - **Prices:** Pro and Max prices and plan limits are in `PLANS` in `lib/content.ts`. They are shown as "after 1.0" prices; everything is $0 during the beta.
 - **Releases:** add each new version to `CHANGELOG` in `lib/content.ts` and bump `VERSION` in `lib/site.ts`; download links follow it.

@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { git, gitOut, exportPatch, verifyPatchApplies, createWorktree, removeWorktree } from './git.ts';
 import { run, startService, sandboxEnv, which } from './proc.ts';
+import { locate } from './locate.ts';
 import { freePort } from './checks.ts';
 import { findBrowser, loadPlaywright, runFlow, type FlowSpec } from './browser.ts';
 import { poll } from './util.ts';
@@ -32,7 +33,7 @@ export function parseIssueUrl(url: string): { owner: string; repo: string; numbe
 }
 
 async function gh(args: string[], cwd: string, input?: string) {
-  const exe = which('gh');
+  const exe = locate('gh');
   if (!exe) return { code: 127, stdout: '', stderr: 'GitHub CLI (gh) is not installed.' };
   const r = await run([exe, ...args], { cwd, timeoutMs: 120_000, input, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
   return { code: r.code ?? 1, stdout: r.stdout, stderr: r.stderr || r.spawnError || '' };

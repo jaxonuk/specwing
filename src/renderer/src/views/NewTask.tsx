@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Snapshot, Task, DeliveryTargetKind, RoleId, Skill, McpServer } from '../../../shared/api';
-import { api, Button, Chip, Icon, skillLabel } from '../ui';
+import type { Snapshot, Task, DeliveryTargetKind, RoleId, Skill, McpServer, GithubIssue } from '../../../shared/api';
+import { api, Button, Chip, Icon, cleanError, skillLabel } from '../ui';
 
 const SAMPLE_BRIEF = 'Customers can add sold-out sizes to their cart. Fix the size picker and the cart check. Make sure switching colors still works.';
 
@@ -15,6 +15,19 @@ export function NewTask({ snap, projectId, onClose, onAssigned }: { snap: Snapsh
   const project = snap.projects.find((p) => p.id === repo);
   const [brief, setBrief] = useState(project?.isSample ? SAMPLE_BRIEF : '');
   const [issueUrl, setIssueUrl] = useState('');
+  const [picker, setPicker] = useState(false);
+  const [issueQ, setIssueQ] = useState('');
+  const [issues, setIssues] = useState<GithubIssue[] | null>(null);
+  const [issueErr, setIssueErr] = useState<string | null>(null);
+  const loadIssues = async (q: string) => {
+    setIssues(null);
+    setIssueErr(null);
+    try {
+      setIssues((await api.githubIssues(repo, q)).issues);
+    } catch (e) {
+      setIssueErr(cleanError(e));
+    }
+  };
   const [target, setTarget] = useState<DeliveryTargetKind>(project?.remoteUrl ? 'pull_request' : project?.isSample ? 'staging' : 'local_patch');
   const [showPrefs, setShowPrefs] = useState(false);
   const [repairs, setRepairs] = useState(2);
@@ -78,10 +91,33 @@ export function NewTask({ snap, projectId, onClose, onAssigned }: { snap: Snapsh
           <span>What should change?</span>
           <textarea ref={text} rows={6} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="Describe the ticket the way the client said it. Specwing turns it into observable acceptance criteria." />
         </label>
-        <label className="field">
-          <span>GitHub issue URL <em>optional</em></span>
-          <input value={issueUrl} onChange={(e) => setIssueUrl(e.target.value)} placeholder="https://github.com/owner/repo/issues/123" />
-        </label>
+        <div className="field">
+          <span>GitHub issue <em>optional — #123, an issue URL, or pick one</em></span>
+          <div className="row-inline">
+            <input className="grow" value={issueUrl} onChange={(e) => setIssueUrl(e.target.value)} placeholder={project?.remoteUrl && /github\.com/i.test(project.remoteUrl) ? '#123 or https://github.com/owner/repo/issues/123' : 'https://github.com/owner/repo/issues/123'} />
+            {project?.remoteUrl && /github\.com/i.test(project.remoteUrl) && <Button small icon="search" onClick={() => { setPicker(!picker); if (!picker) void loadIssues(''); }}>{picker ? 'Hide issues' : 'Browse issues'}</Button>}
+          </div>
+          {picker && (
+            <div className="issue-picker">
+              <div className="palette-input boxed small"><Icon name="search" size={13} /><input value={issueQ} onChange={(e) => setIssueQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void loadIssues(issueQ); } }} placeholder="Search open issues (Enter) — e.g. label:bug" /></div>
+              {issueErr ? <div className="banner banner-warn small"><Icon name="warn" size={13} /> <span>{issueErr}</span></div>
+                : issues === null ? <div className="muted small">Loading issues…</div>
+                : !issues.length ? <div className="muted small">No open issues match.</div>
+                : (
+                  <ul>
+                    {issues.map((i) => (
+                      <li key={i.number}>
+                        <button type="button" className={issueUrl === i.url ? 'on' : ''} onClick={() => { setIssueUrl(i.url); setPicker(false); }}>
+                          <span className="muted">#{i.number}</span> <span className="grow ellipsis">{i.title}</span>
+                          {i.labels.slice(0, 2).map((l) => <span key={l} className="mini-chip">{l}</span>)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          )}
+        </div>
         <fieldset className="targets">
           <legend>Done means</legend>
           {TARGETS.map((t) => {

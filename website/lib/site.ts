@@ -1,8 +1,9 @@
 // Site-wide settings. Fill in the bracketed values before launch.
 
-const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+export const DOMAIN = 'specwing.co';
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL || (vercelProd ? `https://${vercelProd}` : 'http://localhost:3000')
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.NODE_ENV === 'production' ? `https://${DOMAIN}` : 'http://localhost:3000')
 ).replace(/\/$/, '');
 
 export const SITE = {

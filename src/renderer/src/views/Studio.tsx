@@ -8,19 +8,23 @@ const CELL_W = 132;
 const CELL_H = 132;
 const HALL = 64;
 
-interface Room { id: string; label: string; x: number; w: number; row: 0 | 1; roles: string[]; floor: string }
+interface Room { id: string; label: string; x: number; w: number; row: 0 | 1 | 2; roles: string[]; floor: string; empty?: string }
 const ROOMS: Room[] = [
-  { id: 'planning', label: 'Planning', x: 16, w: 300, row: 0, roles: ['analyst', 'project_manager'], floor: 'carpet-violet' },
-  { id: 'build', label: 'Build', x: 332, w: 448, row: 0, roles: ['developer'], floor: 'wood' },
-  { id: 'qa', label: 'QA lab', x: 796, w: 268, row: 0, roles: ['qa'], floor: 'tile' },
-  { id: 'review', label: 'Review', x: 16, w: 300, row: 1, roles: ['reviewer'], floor: 'carpet-rose' },
-  { id: 'shipping', label: 'Shipping', x: 332, w: 268, row: 1, roles: ['reporter'], floor: 'wood' },
+  { id: 'planning', label: 'Planning', x: 16, w: 300, row: 0, roles: ['analyst', 'project_manager'], floor: 'carpet-violet', empty: 'Hire a BA or PM' },
+  { id: 'build', label: 'Build', x: 332, w: 448, row: 0, roles: ['developer'], floor: 'wood', empty: 'Hire developers' },
+  { id: 'qa', label: 'QA lab', x: 796, w: 268, row: 0, roles: ['qa'], floor: 'tile', empty: 'Hire a QA engineer' },
+  { id: 'review', label: 'Review', x: 16, w: 300, row: 1, roles: ['reviewer'], floor: 'carpet-rose', empty: 'Hire a code reviewer' },
+  { id: 'shipping', label: 'Shipping & ops', x: 332, w: 268, row: 1, roles: ['reporter', 'devops'], floor: 'wood', empty: 'Hire DevOps or a reporter' },
   { id: 'lounge', label: 'Lounge', x: 616, w: 448, row: 1, roles: [], floor: 'carpet-teal' },
+  { id: 'design', label: 'Design studio', x: 16, w: 448, row: 2, roles: ['designer', 'graphic'], floor: 'carpet-rose', empty: 'Hire a UI/UX or brand designer' },
+  { id: 'motion', label: 'Motion lab', x: 480, w: 300, row: 2, roles: ['motion'], floor: 'tile', empty: 'Hire a motion & video producer' },
+  { id: 'content', label: 'Content & data', x: 796, w: 268, row: 2, roles: ['writer', 'data'], floor: 'carpet-violet', empty: 'Hire a writer or data analyst' },
 ];
+const roomOf = (role: string) => ROOMS.find((r) => r.roles.includes(role)) ?? ROOMS.find((r) => r.id === 'build')!;
 
 const STEP_TEXT = (a: AgentActivity) => {
   if (a.state === 'waiting') return a.step === 'blocked' ? 'Blocked' : 'Needs you';
-  if (a.kind === 'job') return 'Direct job';
+  if (a.kind === 'job') return ({ designer: 'Designing', graphic: 'Designing', motion: 'Rendering', writer: 'Writing', data: 'Analyzing', devops: 'Shipping' } as Record<string, string>)[a.role] ?? 'Direct job';
   if (a.step === 'analyst') return 'Defining acceptance';
   if (a.step === 'plan') return 'Planning';
   if (a.step.startsWith('attempt')) return 'Implementing';
@@ -44,6 +48,7 @@ export function StudioView(props: {
   onOutput: (a: AgentActivity) => void;
   onEdit: (workerId: string) => void;
   onHire: () => void;
+  onBuildTeam: () => void;
   onEditLoadout: (workerId: string) => void;
   onQuickActions: () => void;
 }) {
@@ -55,7 +60,7 @@ export function StudioView(props: {
 
   // ------------------------------------------------------------ geometry (grows with the team)
   const geo = useMemo(() => {
-    const members = (r: Room) => workers.filter((w) => r.roles.includes(w.role));
+    const members = (r: Room) => workers.filter((w) => roomOf(w.role).id === r.id);
     const cols = (r: Room) => Math.max(1, Math.floor((r.w - 20) / CELL_W));
     const need = (r: Room) => 74 + Math.ceil(Math.max(1, members(r).length) / cols(r)) * CELL_H;
     const idle = workers.filter((w) => w.active && !activity.has(w.id));
@@ -63,11 +68,13 @@ export function StudioView(props: {
     const loungeCols = Math.max(1, Math.floor((lounge.w - 90) / 108));
     const top = Math.max(250, ...ROOMS.filter((r) => r.row === 0).map(need));
     const bottom = Math.max(270, ...ROOMS.filter((r) => r.row === 1 && r.id !== 'lounge').map(need), 150 + Math.ceil(Math.max(1, idle.length) / loungeCols) * 100);
+    const third = Math.max(230, ...ROOMS.filter((r) => r.row === 2).map(need));
     const y0 = 16;
     const y1 = y0 + top + HALL;
-    const H = y1 + bottom + 16;
-    const roomY = (r: Room) => (r.row === 0 ? y0 : y1);
-    const roomH = (r: Room) => (r.row === 0 ? top : bottom);
+    const y2 = y1 + bottom + HALL;
+    const H = y2 + third + 16;
+    const roomY = (r: Room) => (r.row === 0 ? y0 : r.row === 1 ? y1 : y2);
+    const roomH = (r: Room) => (r.row === 0 ? top : r.row === 1 ? bottom : third);
     const spots = new Map<string, Spot>();
     const desks = new Map<string, { x: number; y: number }>();
     for (const r of ROOMS) {
@@ -95,7 +102,8 @@ export function StudioView(props: {
       }
     }
     const you = { cx: 566, y: y1 - HALL / 2 + 26 };
-    return { H, y0, y1, top, bottom, roomY, roomH, spots, desks, lounge, you };
+    const counts = new Map(ROOMS.map((r) => [r.id, members(r).length]));
+    return { H, y0, y1, y2, top, bottom, third, roomY, roomH, spots, desks, lounge, you, counts };
   }, [workers, activity]);
 
   // walking & typing animation frames
@@ -169,6 +177,7 @@ export function StudioView(props: {
           <span className="legend"><i className="lg-work" /> {working.length} working</span>
           {waiting.length > 0 && <span className="legend"><i className="lg-wait" /> {waiting.length} waiting on you</span>}
           <span className="legend"><i className="lg-idle" /> {idleIds.length} idle</span>
+          <Button small icon="team" onClick={props.onBuildTeam}>Build team</Button>
           <Button small icon="plus" onClick={props.onHire}>Hire agent</Button>
           <Button small onClick={() => props.setSelected(idleIds)} disabled={!idleIds.length}>Select idle</Button>
           <Button small icon="bolt" onClick={props.onQuickActions}>Quick actions</Button>
@@ -184,9 +193,14 @@ export function StudioView(props: {
             {ROOMS.map((r) => (
               <div key={r.id} className={`px-room floor-${r.floor}`} style={{ left: r.x, top: geo.roomY(r), width: r.w, height: geo.roomH(r) }} data-floor="1">
                 <span className="px-sign">{r.label}</span>
+                {r.empty && !geo.counts.get(r.id) && (
+                  <button className="px-empty" onClick={(e) => { e.stopPropagation(); props.onBuildTeam(); }}>+ {r.empty}</button>
+                )}
               </div>
             ))}
             <div className="px-hall" style={{ top: geo.y0 + geo.top, height: HALL }} data-floor="1" />
+            <div className="px-hall" style={{ top: geo.y1 + geo.bottom, height: HALL }} data-floor="1" />
+            <div className="px-abs" style={{ left: 450, top: geo.y2 + geo.third - 56 }}><PixelPlant /></div>
 
             {/* furniture */}
             <div className="px-board" style={{ left: 24, top: geo.y0 + geo.top - 74 }}>

@@ -25,9 +25,11 @@ export type CriterionResult = 'passed' | 'failed' | 'unverified' | 'accepted_man
 
 export type EvidenceKind = 'browser' | 'unit' | 'integration' | 'manual' | 'staging_smoke';
 
-export type RoleId = 'analyst' | 'project_manager' | 'developer' | 'qa' | 'reviewer' | 'reporter';
+import type { RoleId } from '../shared/roles.ts';
+export type { RoleId };
 
-export type ProviderKind = 'fixture' | 'codex' | 'claude' | 'antigravity';
+/** Built-in kinds have dedicated adapters; any other id comes from the agent CLI catalog (src/shared/agents.ts). */
+export type ProviderKind = 'fixture' | 'codex' | 'claude' | 'gemini' | 'antigravity' | (string & {});
 
 export type ProbeState =
   | 'installed'
@@ -317,4 +319,18 @@ export interface AgentProfile {
   skin: number; // palette index
   hair: number;
   hairStyle: number;
+}
+
+/** Who a provider connection is signed in as. Read from the vendor CLI, never from Specwing's own store. */
+export interface AccountStatus {
+  connectionId: string;
+  kind: ProviderKind;
+  state: 'signed_in' | 'signed_out' | 'api_key' | 'not_installed' | 'unknown';
+  method: string | null; // e.g. "ChatGPT", "Claude subscription", "Google account", "API key"
+  account: string | null; // email or masked key, when the vendor reports it
+  detail: string;
+  canSignIn: boolean;
+  canSignOut: boolean;
+  apiKey: { supported: boolean; envVar: string | null; saved: boolean };
+  checkedAt: string;
 }

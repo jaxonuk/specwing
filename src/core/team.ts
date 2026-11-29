@@ -1,59 +1,46 @@
 import type { RoleId, Worker } from './types.ts';
+import { ROLE_BY_ID, ROLE_DEFS, PIPELINE_ROLES, SQUADS } from '../shared/roles.ts';
 
-export const ROLE_TEMPLATES: Record<RoleId, { name: string; instructions: string; operations: string[] }> = {
-  analyst: {
-    name: 'Analyst',
-    instructions:
-      'Read the ticket and the repository. Write a short list of observable behaviors with stable IDs (AC-1, AC-2, …) and the evidence that would prove each. Resolve technical details from code. Ask at most one question, only when the answer changes what ships.',
-    operations: ['read'],
-  },
-  project_manager: {
-    name: 'Project Manager',
-    instructions: 'Choose the smallest set of workers and steps needed for this ticket. Keep the plan with the ticket.',
-    operations: ['read'],
-  },
-  developer: {
-    name: 'Developer',
-    instructions:
-      'Make the smallest task-specific change that satisfies the acceptance list. Follow project conventions. Add or update tests. Do not edit specwing.json or CI workflows.',
-    operations: ['read', 'write'],
-  },
-  qa: {
-    name: 'QA Engineer',
-    instructions:
-      'Make sure every acceptance criterion has evidence at the candidate revision: tests, and browser flows in tests/e2e/*.flow.json for anything a shopper sees.',
-    operations: ['read', 'write', 'run_checks'],
-  },
-  reviewer: {
-    name: 'Code Reviewer',
-    instructions:
-      'Review the diff against the original ticket, acceptance list, tests and code conventions. Report only actionable findings tied to a file and line. Say "No blocking findings" when there are none.',
-    operations: ['read', 'review'],
-  },
-  reporter: {
-    name: 'Delivery Reporter',
-    instructions: 'Summarize what changed, how it was verified, what remains open and the next action, using only stored evidence.',
-    operations: ['read', 'report'],
-  },
-};
+/** Role templates for every role in the catalog (see src/shared/roles.ts). */
+export const ROLE_TEMPLATES: Record<RoleId, { name: string; instructions: string; operations: string[] }> = Object.fromEntries(
+  ROLE_DEFS.map((r) => [r.id, { name: r.label, instructions: r.instructions, operations: r.operations }]),
+) as Record<RoleId, { name: string; instructions: string; operations: string[] }>;
 
-export function defaultTeam(connectionId: string): Worker[] {
-  return (Object.keys(ROLE_TEMPLATES) as RoleId[]).map((role) => ({
-    id: `wrk_default_${role}`,
-    name: ROLE_TEMPLATES[role].name,
-    role,
-    instructions: ROLE_TEMPLATES[role].instructions,
-    connectionId,
-    model: null,
-    active: true,
-    archived: false,
-    operations: ROLE_TEMPLATES[role].operations,
-    projectScope: null,
-    version: 1,
-  }));
+function workerFor(role: RoleId, connectionId: string, id: string, name: string): Worker {
+  const def = ROLE_BY_ID[role];
+  return {
+    id, name, role, instructions: def.instructions, connectionId, model: null, active: true, archived: false,
+    operations: [...def.operations], projectScope: null, version: 1,
+  };
 }
 
-const REQUIRED_OPS: Record<RoleId, string[]> = {
+/** The first-run team: one agent per pipeline role. Studio roles are hired as squads. */
+export function defaultTeam(connectionId: string): Worker[] {
+  return PIPELINE_ROLES.map((role) => workerFor(role, connectionId, `wrk_default_${role}`, ROLE_TEMPLATES[role].name));
+}
+
+/** Workers for a list of roles (repeats allowed), named so they read well in the Studio. Skips names already taken. */
+export function rolesWorkers(roles: RoleId[], connectionId: string, taken: Set<string>): Worker[] {
+  const stamp = Date.now().toString(36);
+  const count = new Map<RoleId, number>();
+  return roles.map((role, i) => {
+    const def = ROLE_BY_ID[role];
+    if (!def) throw new Error(`Unknown role "${role}".`);
+    count.set(role, (count.get(role) ?? 0) + 1);
+    const name = def.names.find((n) => !taken.has(n)) ?? `${def.title} ${count.get(role)}`;
+    taken.add(name);
+    return workerFor(role, connectionId, `wrk_${role}_${stamp}${i}`, name);
+  });
+}
+
+/** Workers for a ready-made squad (see SQUADS). */
+export function squadWorkers(squadId: string, connectionId: string, taken: Set<string>): Worker[] {
+  const squad = SQUADS.find((s) => s.id === squadId);
+  if (!squad) throw new Error(`Unknown squad "${squadId}".`);
+  return rolesWorkers(squad.roles, connectionId, taken);
+}
+
+const REQUIRED_OPS: Partial<Record<RoleId, string[]>> = {
   analyst: ['read'],
   project_manager: ['read'],
   developer: ['write'],
@@ -67,7 +54,7 @@ export function capabilityMismatch(w: Worker, role: RoleId, projectId: string): 
   if (!w.active) return `${w.name} is paused.`;
   if (w.archived) return `${w.name} is archived.`;
   if (w.projectScope && !w.projectScope.includes(projectId)) return `${w.name} is not scoped to this project.`;
-  const missing = REQUIRED_OPS[role].filter((op) => !w.operations.includes(op));
+  const missing = (REQUIRED_OPS[role] ?? ['read']).filter((op) => !w.operations.includes(op));
   if (missing.length) return `${w.name} cannot act as ${ROLE_TEMPLATES[role].name}: missing ${missing.join(', ')} permission.`;
   return null;
 }

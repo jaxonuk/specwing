@@ -18,6 +18,8 @@ import { QuickActionsModal } from './views/QuickActions';
 import { DashboardView } from './views/Dashboard';
 import { RepoView, RemoveRepoDialog } from './views/RepoView';
 import { AgentEditor, newAgent } from './views/AgentEditor';
+import { Onboarding } from './views/Onboarding';
+import { TeamBuilderModal } from './views/TeamBuilder';
 
 const DEFAULT_UI: UiState = {
   projectId: null, taskId: null, view: 'inbox', sidebarWidth: 248, inspectorWidth: 440, evidenceTab: 'record', inspectorTab: 'diff', drawerOpen: false, trayExplained: false,
@@ -49,6 +51,14 @@ export function App() {
   const [termMax, setTermMax] = useState(false);
   const [editAgent, setEditAgent] = useState<Worker | null>(null);
   const [removeRepo, setRemoveRepo] = useState<string | null>(null);
+  const [onboarding, setOnboarding] = useState(false);
+  const [teamBuilder, setTeamBuilder] = useState(false);
+  const [ghWarn, setGhWarn] = useState<string | null>(null);
+  const ghRemote = !!snap?.projects.some((p) => p.remoteUrl && /github\.com/i.test(p.remoteUrl));
+  useEffect(() => {
+    if (!ghRemote) return setGhWarn(null);
+    void api.githubStatus().then((g) => setGhWarn(g.signedIn ? null : g.installed ? 'GitHub CLI is not signed in' : 'GitHub CLI is not installed')).catch(() => undefined);
+  }, [ghRemote, ui.view]);
   const logs = useRef(new Map<string, string>()); // task id · worker:<id> · job:<id> · term:<id>
   const tabBuf = useRef(new Map<string, string>());
   const tabsRef = useRef<TermTab[]>([]);
@@ -74,8 +84,9 @@ export function App() {
 
   useEffect(() => {
     void (async () => {
-      const saved = await api.loadUiState().catch(() => ({}));
+      const saved: Partial<UiState> = await api.loadUiState().catch(() => ({}));
       setUiRaw((u) => ({ ...u, ...saved }));
+      if (!saved.onboarded) setOnboarding(true);
       uiLoaded.current = true;
       await refresh();
       refreshSkills();
@@ -276,6 +287,12 @@ export function App() {
       { id: 'sample', label: 'Try sample ticket', run: () => void trySample() },
       { id: 'dash', label: 'Go to Dashboard', hint: 'Ctrl+0', run: () => setUi({ view: 'dashboard' }) },
       { id: 'hire', label: 'Hire an agent…', run: () => snap && setEditAgent(newAgent(snap)) },
+      { id: 'build-team', label: 'Build a team…', run: () => setTeamBuilder(true) },
+      { id: 'accounts', label: 'AI accounts — sign in, add or switch accounts', run: () => setUi({ view: 'settings', settingsSection: 'accounts' }) },
+      { id: 'agent-clis', label: 'Agent CLIs — install, enable, set default', run: () => setUi({ view: 'settings', settingsSection: 'agents' }) },
+      { id: 'github', label: 'Sign in to GitHub', run: () => setUi({ view: 'settings', settingsSection: 'github' }) },
+      { id: 'checklist', label: 'Getting started checklist', run: () => setUi({ view: 'settings', settingsSection: 'start' }) },
+      { id: 'guide', label: 'Getting started guide', run: () => setOnboarding(true) },
       { id: 'inbox', label: 'Go to Inbox', hint: 'Ctrl+1', run: () => setUi({ view: 'inbox' }) },
       { id: 'studio', label: 'Go to Studio', hint: 'Ctrl+2', run: () => setUi({ view: 'studio' }) },
       { id: 'skills', label: 'Skills & MCP', hint: 'Ctrl+3', run: () => openSkills() },
@@ -355,6 +372,7 @@ export function App() {
         <div className="tb-actions">
           <button className="tb-btn" title="Quick actions (Ctrl+Shift+A)" onClick={() => setQuickOpen(true)}><Icon name="bolt" size={15} /> <span>Quick actions</span></button>
           <button className={`tb-btn ${ui.terminalOpen ? 'on' : ''}`} title="Terminal (Ctrl+`)" onClick={() => runCommand('toggle-terminal')}><Icon name="terminal" size={15} /></button>
+          <button className="tb-btn" title="Getting started guide" onClick={() => setOnboarding(true)}><Icon name="question" size={15} /></button>
           <button className="tb-btn" title="Settings (Ctrl+,)" onClick={() => setUi({ view: 'settings' })}><Icon name="gear" size={15} /></button>
         </div>
       </header>
@@ -368,7 +386,8 @@ export function App() {
           ))}
         </nav>
         <div className="side-agents">
-          <div className="side-head"><span>Agents · {snap.workers.filter((w) => !w.archived).length}</span><button className="icon-btn" title="Hire an agent" onClick={() => setEditAgent(newAgent(snap))}><Icon name="plus" size={13} /></button></div>
+          <div className="side-head"><span>Agents · {snap.workers.filter((w) => !w.archived).length}</span><button className="icon-btn" title="Build a team" onClick={() => setTeamBuilder(true)}><Icon name="plus" size={13} /></button></div>
+          {!snap.workers.some((w) => !w.archived) && <button className="side-empty" onClick={() => setTeamBuilder(true)}>+ Build your team</button>}
           <div className="side-agent-row">
             {snap.workers.filter((w) => !w.archived).map((w) => (
               <button key={w.id} className={`mini-agent ${busyAgents.has(w.id) ? 'busy' : ''} ${selectedAgents.includes(w.id) ? 'sel' : ''} ${w.active ? '' : 'paused'}`}
@@ -428,8 +447,16 @@ export function App() {
             </button>
           </div>
         )}
+        {ghWarn && ['inbox', 'repo', 'dashboard'].includes(ui.view) && (
+          <div className="banner banner-info gh-banner" role="status">
+            <Icon name="branch" /> <span><strong>{ghWarn}.</strong> Sign in to import issues as tasks and deliver pull requests.</span>
+            <Button small kind="primary" onClick={() => setUi({ view: 'settings', settingsSection: 'github' })}>Connect GitHub</Button>
+            <button className="icon-btn" onClick={() => setGhWarn(null)} aria-label="Dismiss"><Icon name="x" size={14} /></button>
+          </div>
+        )}
         {ui.view === 'settings' ? (
-          <SettingsView ui={ui} setUi={setUi} />
+          <SettingsView ui={ui} setUi={setUi} snap={snap} onChange={refresh} onError={setError} onTour={() => setOnboarding(true)} onBuildTeam={() => setTeamBuilder(true)}
+            onOpenRepository={() => void openRepository()} onAssign={() => (projects.length ? setNewTaskOpen(true) : void openRepository())} />
         ) : ui.view === 'skills' ? (
           <SkillsView snap={snap} onChange={async () => { await refresh(); refreshSkills(); }} onError={setError} tab={skillsTab?.tab} focusWorker={skillsTab?.worker ?? null} />
         ) : firstRun ? (
@@ -443,7 +470,7 @@ export function App() {
           <StudioView snap={snap} selected={selectedAgents} setSelected={setSelectedAgents} tick={termTick}
             lastLine={(id) => (logs.current.get(`worker:${id}`) ?? '').trimEnd().split('\n').pop()?.replace(/\x1b\[[0-9;]*m/g, '').slice(0, 90) ?? ''}
             onAssign={(ids) => setRun({ mode: 'job', workerIds: ids })} onOutput={openActivity} onEdit={(id) => { const w = snap.workers.find((x) => x.id === id); if (w) setEditAgent(w); }}
-            onHire={() => setEditAgent(newAgent(snap))} onEditLoadout={(id) => openSkills('loadouts', id)} onQuickActions={() => setQuickOpen(true)} />
+            onHire={() => setEditAgent(newAgent(snap))} onBuildTeam={() => setTeamBuilder(true)} onEditLoadout={(id) => openSkills('loadouts', id)} onQuickActions={() => setQuickOpen(true)} />
         ) : ui.view === 'team' ? (
           <TeamView snap={snap} onChange={refresh} onError={setError} onLoadout={(id) => openSkills('loadouts', id)} onEdit={(w) => setEditAgent(w)} onHire={() => setEditAgent(newAgent(snap))} />
         ) : ui.view === 'playbook' ? (
@@ -504,6 +531,11 @@ export function App() {
           }} />
       )}
       {paletteOpen && <Palette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+      {teamBuilder && <TeamBuilderModal snap={snap} onClose={() => setTeamBuilder(false)} onError={setError} onHired={() => { setTeamBuilder(false); void refresh(); }} />}
+      {onboarding && (
+        <Onboarding snap={snap} onChange={refresh} onError={setError} onOpenRepository={openRepository} onSample={trySample}
+          onFinish={(goTo) => { setOnboarding(false); setUi(goTo ? { onboarded: true, view: goTo } : { onboarded: true }); }} />
+      )}
       {editAgent && <AgentEditor snap={snap} worker={editAgent} onClose={() => setEditAgent(null)} onSaved={() => { setEditAgent(null); void refresh(); }} />}
       {removeRepo && (
         <RemoveRepoDialog snap={snap} projectId={removeRepo} onClose={() => setRemoveRepo(null)} onRemoved={() => {

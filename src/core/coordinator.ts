@@ -10,10 +10,20 @@ import { SkillLibrary, claudeMcpConfig, defaultMcpServers, mcpPromptBlock, norma
 import * as G from './git.ts';
 import { loadRepoConfig, runCheck } from './checks.ts';
 import { acceptanceMarkdown, summarizeRecord } from './acceptance.ts';
-import { defaultTeam, capabilityMismatch, ROLE_TEMPLATES } from './team.ts';
+import { defaultTeam, capabilityMismatch, rolesWorkers, ROLE_TEMPLATES } from './team.ts';
+import { ROLE_BY_ID, SQUADS, isRoleId, type RoleId as CatalogRole } from '../shared/roles.ts';
+import {
+  accountStatus, cancelLogin, codexApiKeyLogin, installCommand, loginCommand, loginOptions, loginSession, signOut, startInlineLogin, AUTH,
+} from './accounts.ts';
+import { refreshSystemPath, locate } from './locate.ts';
+import { GenericCliAdapter } from './adapters/generic.ts';
+import { AGENT_CLIS, AGENT_CLI_BY_ID } from '../shared/agents.ts';
+import { ACCOUNT_HOME_ENV, setAccountEnv, setExtraArgs, splitArgs } from './secrets.ts';
+import { github } from './github.ts';
+import { setProviderSecrets } from './secrets.ts';
 import type { Adapter, AdapterResult } from './adapters/types.ts';
 import { FixtureAdapter } from './adapters/fixture.ts';
-import { codexAdapter, claudeAdapter, antigravityAdapter } from './adapters/cli.ts';
+import { codexAdapter, claudeAdapter, geminiAdapter, antigravityAdapter } from './adapters/cli.ts';
 import * as P from './prompts.ts';
 import {
   deliverLocalPatch, deliverPullRequest, deliverLocalStaging, findPullRequest, parseGitHubRemote, importIssue, stagingFor, stopAllStaging,
@@ -54,7 +64,7 @@ class Paused extends Error {}
 export class Coordinator {
   store: Store;
   opts: CoordinatorOptions;
-  adapters: Record<ProviderConnection['kind'], Adapter>;
+  adapters: Record<string, Adapter>;
   running = new Map<string, { abort: AbortController; pauseRequested: boolean; promise: Promise<void> }>();
   connectionLoad = new Map<string, number>();
   waitingForSlot: string[] = [];
@@ -71,8 +81,10 @@ export class Coordinator {
       fixture: new FixtureAdapter(opts.fixturesRoot, { paceMs: opts.fixturePaceMs }),
       codex: codexAdapter,
       claude: claudeAdapter,
+      gemini: geminiAdapter,
       antigravity: antigravityAdapter,
     };
+    for (const cli of AGENT_CLIS) if (!cli.builtin) this.adapters[cli.id] = new GenericCliAdapter(cli);
   }
 
   dir(...p: string[]) {
@@ -87,15 +99,28 @@ export class Coordinator {
         id: 'conn_fixture', kind: 'fixture', label: 'Demo fixture (simulated)', executable: null, host: 'bundled',
         concurrency: 4, probeState: 'installed', probeDetail: 'Bundled demo fixture. Role output is simulated.', version: 'fixture-1',
       });
-      for (const k of ['codex', 'claude', 'antigravity'] as const) {
-        this.store.upsertConnection({
-          id: `conn_${k}`, kind: k, label: this.adapters[k].displayName, executable: null,
-          host: process.platform === 'win32' ? 'windows-native' : process.platform, concurrency: 1,
-          probeState: 'unverified', probeDetail: 'Not probed yet', version: null,
-        });
+    }
+    // Every vendor gets a connection, including ones added after the first run (Gemini CLI in v0.2).
+    for (const k of ['codex', 'claude', 'gemini', 'antigravity'] as const) {
+      if (this.store.getConnection(`conn_${k}`)) continue;
+      this.store.upsertConnection({
+        id: `conn_${k}`, kind: k, label: this.adapter(k).displayName, executable: null,
+        host: process.platform === 'win32' ? 'windows-native' : process.platform, concurrency: 1,
+        probeState: 'unverified', probeDetail: 'Not probed yet', version: null,
+      });
+    }
+    // New installs start with an empty office: the owner builds the team (onboarding or Agents → Build a team).
+    if (this.store.getSetting('studio_roles_v1', false) && !this.store.getSetting('studio_roles_v2', false)) {
+      // A 0.2 preview hired the creative studio automatically. Owners build their own team now:
+      // archive those four if nobody has used or edited them.
+      const auto: Record<string, string> = { designer: 'Ngân', graphic: 'Thảo', motion: 'Phong', writer: 'Hà' };
+      const used = new Set(this.store.listJobs(1000).map((j) => j.workerId));
+      for (const w of this.store.listWorkers(true)) {
+        if (auto[w.role] === w.name && w.version === 1 && !w.archived && !used.has(w.id) && /^wrk_[a-z]+_[a-z0-9]+$/.test(w.id)) this.store.saveWorker({ ...w, archived: true });
       }
     }
-    if (!this.store.listWorkers(true).length) for (const w of defaultTeam('conn_fixture')) this.store.saveWorker(w);
+    this.store.setSetting('studio_roles_v2', true);
+    this.applyRunContext();
     if (!this.store.getSetting('permissions_v2', false)) {
       // Permissions became explicit: keep what existing agents could already do.
       for (const w of this.store.listWorkers(true)) {
@@ -188,7 +213,19 @@ export class Coordinator {
   }
 
   /** Copy the bundled storefront into a writable location and make it a real Git repository. */
+  /** The sample ticket needs the pipeline: hire demo agents for any pipeline role nobody fills yet. */
+  ensurePipelineTeam(connectionId = 'conn_fixture') {
+    const active = this.store.listWorkers().filter((w) => w.active && !w.archived);
+    const hired: Worker[] = [];
+    for (const w of defaultTeam(connectionId)) {
+      if (active.some((a) => a.role === w.role)) continue;
+      hired.push(this.store.saveWorker(w));
+    }
+    return hired;
+  }
+
   async createSampleProject(): Promise<Project> {
+    this.ensurePipelineTeam();
     const existing = this.store.listProjects().find((p) => p.isSample && existsSync(p.root));
     if (existing) return existing;
     const root = this.dir('sample-repos', 'northwind-storefront');
@@ -232,6 +269,13 @@ export class Coordinator {
     let brief = input.brief.trim();
     let title = input.title?.trim() || '';
     let issueUrl: string | null = input.issueUrl?.trim() || null;
+    // Smart issue input: "#123" or "123" means an issue in this repository.
+    const short = issueUrl?.match(/^#?(\d{1,7})$/);
+    if (short) {
+      const remote = parseGitHubRemote(project.remoteUrl);
+      if (!remote) throw new Error(`${project.name} has no GitHub remote, so #${short[1]} cannot be looked up. Paste the ticket text instead.`);
+      issueUrl = `https://github.com/${remote.owner}/${remote.repo}/issues/${short[1]}`;
+    }
     if (issueUrl) {
       const issue = await importIssue(project.root, issueUrl, project.remoteUrl);
       title ||= issue.title;
@@ -603,7 +647,7 @@ export class Coordinator {
   private async callWorker(t: Task, role: RoleId, worker: Worker, cwd: string, writable: boolean, prompt: string, scenarioStep: string, signal: AbortSignal): Promise<AdapterResult> {
     const conn = this.store.getConnection(worker.connectionId);
     if (!conn) throw new Error(`${worker.name} has no provider connection.`);
-    const adapter = this.adapters[conn.kind];
+    const adapter = this.adapter(conn.kind);
     const logDir = this.dir('artifacts', t.id, 'attempts');
     mkdirSync(logDir, { recursive: true });
     const logPath = path.join(logDir, `${Date.now().toString(36)}-${role}.log`);
@@ -705,7 +749,8 @@ export class Coordinator {
     const skills = this.skills.resolve([...lo.skills, ...extraSkills]);
     const wanted = new Set([...lo.mcp, ...extraMcp]);
     const perms = this.permissionFlags(worker);
-    const mcp = perms.mcp ? this.mcpServers().filter((s) => s.enabled && wanted.has(s.id)) : [];
+    // Gemini CLI reads MCP servers from its own settings.json, so Specwing cannot hand them over per run yet.
+    const mcp = perms.mcp && kind !== 'gemini' ? this.mcpServers().filter((s) => s.enabled && wanted.has(s.id)) : [];
     let mcpConfigPath: string | null = null;
     if (mcp.length && kind === 'claude') {
       mkdirSync(this.dir('mcp'), { recursive: true });
@@ -810,7 +855,7 @@ export class Coordinator {
           worktree: cwd, candidateSha: null, repairRounds: 0, maxRepairRounds: 0, nextAction: null, currentOwner: worker.name, policyVersion: null,
           createdAt: job.createdAt, updatedAt: nowIso(),
         };
-        res = await this.adapters[conn.kind].run({
+        res = await this.adapter(conn.kind).run({
           task: t, role: worker.role, worker, connection: conn, worktree: cwd, writable: job.mode === 'worktree', signal,
           prompt: P.jobPrompt(worker, job, P.rulesBlock(this.store.activeRules(project.id))) + extras.promptSuffix,
           extras: { skills: extras.skills, mcp: extras.mcp, mcpConfigPath: extras.mcpConfigPath, deniedTools: extras.deniedTools },
@@ -1039,8 +1084,9 @@ export class Coordinator {
     const out: AgentActivity[] = this.store.liveAttempts().map((a) => ({
       workerId: a.workerId, kind: 'task', refId: a.taskId, title: a.title, role: a.role, step: a.step, startedAt: a.startedAt,
     }));
+    const roleOf = new Map(this.store.listWorkers(true).map((w) => [w.id, w.role as string]));
     for (const j of this.store.listJobs(200)) {
-      if (j.status === 'running') out.push({ workerId: j.workerId, kind: 'job', refId: j.id, title: j.title, role: '', step: j.quickAction ?? 'job', startedAt: j.createdAt });
+      if (j.status === 'running') out.push({ workerId: j.workerId, kind: 'job', refId: j.id, title: j.title, role: roleOf.get(j.workerId) ?? '', step: j.quickAction ?? 'job', startedAt: j.createdAt });
     }
     // Agents waiting on the owner stay at their desk with a question mark.
     for (const t of this.store.listTasks()) {
@@ -1345,6 +1391,8 @@ export class Coordinator {
       activity: this.activity(),
       loadouts: this.loadouts(),
       profiles: this.profiles(),
+      defaultConnection: this.defaultConnection(),
+      disabledAgents: this.disabledAgents(),
     };
   }
 
@@ -1374,10 +1422,322 @@ export class Coordinator {
     };
   }
 
+  // ======================================================================= squads & accounts
+
+  /** Hire a ready-made team (see SQUADS). */
+  hireSquad(squadId: string, connectionId?: string | null) {
+    const squad = SQUADS.find((s) => s.id === squadId);
+    if (!squad) throw new Error('Unknown team template.');
+    return this.hireRoles(squad.roles, connectionId);
+  }
+
+  /** Hire one agent per entry (repeats allowed) with each role's default loadout and job title. */
+  hireRoles(roles: string[], connectionId?: string | null) {
+    const list = roles.filter(isRoleId).slice(0, 30) as CatalogRole[];
+    if (!list.length) throw new Error('Pick at least one role.');
+    const def = this.defaultConnection();
+    const conn = (connectionId && this.store.getConnection(connectionId)) || (def && this.store.getConnection(def)) || this.store.getConnection('conn_fixture') || this.store.listConnections()[0];
+    if (!conn) throw new Error('Add a provider connection first.');
+    const installed = new Set(this.skills.list().map((x) => x.id));
+    const enabledMcp = new Set(this.mcpServers().filter((m) => m.enabled).map((m) => m.id));
+    const taken = new Set(this.store.listWorkers(true).filter((w) => !w.archived).map((w) => w.name));
+    const hired = rolesWorkers(list, conn.id, taken).map((w) => this.store.saveWorker(w));
+    hired.forEach((w, i) => {
+      const def = ROLE_BY_ID[w.role];
+      this.setLoadout(w.id, { skills: def.skills.filter((x) => installed.has(x)), mcp: def.mcp.filter((x) => enabledMcp.has(x)) });
+      this.setProfile(w.id, { title: def.title, skin: (i * 2 + w.name.length) % 6, hair: (i * 3 + w.name.length) % 8, hairStyle: i % 4 });
+    });
+    return hired;
+  }
+
+  /** Move agents onto a connection: the ones still on the demo fixture, or everyone. */
+  useConnection(connectionId: string, scope: 'fixture' | 'all') {
+    const conn = this.conn(connectionId);
+    let n = 0;
+    for (const w of this.store.listWorkers(true)) {
+      if (w.archived || w.connectionId === conn.id) continue;
+      if (scope === 'fixture' && w.connectionId !== 'conn_fixture') continue;
+      this.store.saveWorker({ ...w, connectionId: conn.id });
+      n++;
+    }
+    return { moved: n };
+  }
+
+  private conn(id: string) {
+    const c = this.store.getConnection(id);
+    if (!c) throw new Error('Unknown connection');
+    return c;
+  }
+
+  adapter(kind: string): Adapter {
+    const a = this.adapters[kind];
+    if (!a) throw new Error(`No adapter for "${kind}". Update Specwing or remove this connection.`);
+    return a;
+  }
+
+  // ----------------------------------------------------------------- agent CLI catalog (Settings → Agents)
+
+  private disabledAgents(): string[] {
+    return this.store.getSetting<string[]>('agents_disabled', []);
+  }
+
+  /** Every catalog CLI with what this computer has: installed or not, enabled, default, custom arguments. */
+  agentCatalog() {
+    refreshSystemPath();
+    const disabled = new Set(this.disabledAgents());
+    const args = this.store.getSetting<Record<string, string>>('agent_args', {});
+    const def = this.defaultConnection();
+    const workers = this.store.listWorkers();
+    return AGENT_CLIS.map((cli) => {
+      const conn = this.store.getConnection(`conn_${cli.id}`);
+      const found = conn?.executable ?? locate(cli.command);
+      return {
+        id: cli.id, name: cli.name, maker: cli.maker, tint: cli.tint, site: cli.site, display: cli.display, note: cli.note ?? null, builtin: cli.builtin,
+        installed: !!found, path: found, connectionId: conn?.id ?? null, version: conn?.version ?? null,
+        enabled: !!conn && !disabled.has(cli.id), isDefault: !!conn && def === conn.id, args: args[cli.id] ?? '',
+        canInstall: !!installCommand(cli.id), agents: conn ? workers.filter((w) => w.connectionId === conn.id).length : 0,
+      };
+    });
+  }
+
+  /** Enabling creates the connection (conn_<id>); disabling hides it from pickers but keeps agents that use it working. */
+  async setAgentEnabled(id: string, enabled: boolean) {
+    const cli = AGENT_CLI_BY_ID[id];
+    if (!cli) throw new Error('Unknown agent CLI.');
+    const disabled = new Set(this.disabledAgents());
+    if (enabled) {
+      disabled.delete(id);
+      if (!this.store.getConnection(`conn_${id}`)) {
+        this.store.upsertConnection({
+          id: `conn_${id}`, kind: id, label: cli.name, executable: null, host: process.platform === 'win32' ? 'windows-native' : process.platform,
+          concurrency: 1, probeState: 'unverified', probeDetail: 'Not probed yet', version: null,
+        });
+      }
+      await this.probeConnection(`conn_${id}`, false).catch(() => undefined);
+    } else {
+      disabled.add(id);
+      if (this.defaultConnection() === `conn_${id}`) this.store.setSetting('default_connection', null);
+    }
+    this.store.setSetting('agents_disabled', [...disabled]);
+    return this.agentCatalog();
+  }
+
+  defaultConnection(): string | null {
+    return this.store.getSetting<string | null>('default_connection', null);
+  }
+
+  setDefaultConnection(id: string | null) {
+    if (id) this.conn(id);
+    this.store.setSetting('default_connection', id);
+    return this.agentCatalog();
+  }
+
+  /** Extra command-line arguments the owner adds to a CLI (for example a model flag or a profile). */
+  setAgentArgs(id: string, line: string) {
+    if (!AGENT_CLI_BY_ID[id]) throw new Error('Unknown agent CLI.');
+    const all = this.store.getSetting<Record<string, string>>('agent_args', {});
+    const clean = String(line ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 400);
+    if (clean) all[id] = clean;
+    else delete all[id];
+    this.store.setSetting('agent_args', all);
+    setExtraArgs(id, splitArgs(clean));
+    return this.agentCatalog();
+  }
+
+  /** Re-apply in-memory run context (custom arguments, active accounts) after a restart. */
+  private applyRunContext() {
+    for (const [id, line] of Object.entries(this.store.getSetting<Record<string, string>>('agent_args', {}))) setExtraArgs(id, splitArgs(line));
+    for (const kind of Object.keys(ACCOUNT_HOME_ENV)) setAccountEnv(kind, this.accountEnv(kind));
+  }
+
+  // ----------------------------------------------------------------- managed accounts (several per vendor)
+
+  private managed(): Record<string, { id: string; label: string; dir: string; createdAt: string }[]> {
+    return this.store.getSetting('managed_accounts', {});
+  }
+
+  private activeAccountId(kind: string): string {
+    return this.store.getSetting<Record<string, string>>('active_accounts', {})[kind] ?? 'system';
+  }
+
+  /** Environment that points the CLI at an account's own config folder. Empty for the system account. */
+  private accountEnv(kind: string, accountId = this.activeAccountId(kind)): Record<string, string> {
+    const v = ACCOUNT_HOME_ENV[kind];
+    const acct = (this.managed()[kind] ?? []).find((a) => a.id === accountId);
+    return v && acct ? { [v]: acct.dir } : {};
+  }
+
+  async accountStatus(id: string) {
+    const c = this.conn(id);
+    const s = await accountStatus(c, this.accountEnv(c.kind), { managed: this.activeAccountId(c.kind) !== 'system' });
+    const install = installCommand(c.kind);
+    return {
+      ...s, logins: loginOptions(c.kind).map(({ id: oid, label, hint, inline }) => ({ id: oid, label, hint, inline: !!inline })),
+      install: install ? { label: install.label, note: install.note, command: install.argv.join(' ') } : null,
+      agents: this.store.listWorkers().filter((w) => w.connectionId === c.id).length,
+      multiAccount: !!ACCOUNT_HOME_ENV[c.kind],
+      activeAccount: this.activeAccountId(c.kind),
+      disabled: this.disabledAgents().includes(c.kind),
+    };
+  }
+
+  /** The system login plus every managed account, each with its own sign-in state. */
+  async listAccounts(id: string) {
+    const c = this.conn(id);
+    const active = this.activeAccountId(c.kind);
+    const rows = [{ id: 'system', label: 'System default', dir: null as string | null, createdAt: null as string | null }, ...(this.managed()[c.kind] ?? [])];
+    return Promise.all(rows.map(async (a) => {
+      const st = await accountStatus(c, a.id === 'system' ? {} : this.accountEnv(c.kind, a.id), { managed: a.id !== 'system' });
+      return { id: a.id, label: a.label, active: a.id === active, state: st.state, account: st.account, method: st.method, detail: st.detail };
+    }));
+  }
+
+  /** Create a separate account (its own config folder) and start its sign-in. */
+  addAccount(id: string, option?: string | null) {
+    const c = this.conn(id);
+    const v = ACCOUNT_HOME_ENV[c.kind];
+    if (!v) throw new Error(`${c.label} keeps one account per computer.`);
+    const all = this.managed();
+    const list = all[c.kind] ?? [];
+    const acctId = newId('acct');
+    const dir = this.dir('accounts', c.kind, acctId);
+    mkdirSync(dir, { recursive: true });
+    list.push({ id: acctId, label: `Account ${list.length + 2}`, dir, createdAt: nowIso() });
+    all[c.kind] = list;
+    this.store.setSetting('managed_accounts', all);
+    return { accountId: acctId, ...this.startLogin(id, option, acctId) };
+  }
+
+  activateAccount(id: string, accountId: string) {
+    const c = this.conn(id);
+    if (accountId !== 'system' && !(this.managed()[c.kind] ?? []).some((a) => a.id === accountId)) throw new Error('Unknown account.');
+    const act = this.store.getSetting<Record<string, string>>('active_accounts', {});
+    act[c.kind] = accountId;
+    this.store.setSetting('active_accounts', act);
+    setAccountEnv(c.kind, this.accountEnv(c.kind));
+    return this.listAccounts(id);
+  }
+
+  renameAccount(id: string, accountId: string, label: string) {
+    const c = this.conn(id);
+    const all = this.managed();
+    const a = (all[c.kind] ?? []).find((x) => x.id === accountId);
+    if (!a) throw new Error('Unknown account.');
+    a.label = String(label).trim().slice(0, 40) || a.label;
+    this.store.setSetting('managed_accounts', all);
+    return this.listAccounts(id);
+  }
+
+  /** Forget a managed account and delete its config folder (inside Specwing's data folder only). */
+  removeAccount(id: string, accountId: string) {
+    const c = this.conn(id);
+    const all = this.managed();
+    const a = (all[c.kind] ?? []).find((x) => x.id === accountId);
+    if (!a) throw new Error('Unknown account.');
+    all[c.kind] = (all[c.kind] ?? []).filter((x) => x.id !== accountId);
+    this.store.setSetting('managed_accounts', all);
+    if (this.activeAccountId(c.kind) === accountId) this.activateAccount(id, 'system');
+    if (path.resolve(a.dir).startsWith(path.resolve(this.dir('accounts')) + path.sep)) rmTree(a.dir);
+    return this.listAccounts(id);
+  }
+
+  /** Re-detect installs (PATH is re-read from the system) and report every enabled account. */
+  async accountStatuses(probe = false) {
+    const disabled = new Set(this.disabledAgents());
+    const conns = this.store.listConnections().filter((c) => !disabled.has(c.kind));
+    if (probe) {
+      refreshSystemPath(true);
+      await Promise.all(conns.filter((c) => c.kind !== 'fixture').map((c) => this.probeConnection(c.id, false).catch(() => undefined)));
+    }
+    return Promise.all(conns.map((c) => this.accountStatus(c.id)));
+  }
+
+  installCommand(id: string) {
+    const cmd = installCommand(this.conn(id).kind);
+    if (!cmd) throw new Error("Install this tool from the vendor's website.");
+    return cmd;
+  }
+
+  installCommandFor(kind: string) {
+    const cmd = installCommand(kind);
+    if (!cmd) throw new Error("Install this tool from the vendor's website.");
+    return cmd;
+  }
+
+  /** Sign in without a terminal when the vendor CLI supports it; otherwise return the terminal command (with the account's environment). */
+  startLogin(id: string, option?: string | null, accountId?: string | null) {
+    const c = this.conn(id);
+    const acct = accountId ?? this.activeAccountId(c.kind);
+    const env = acct === 'system' ? {} : this.accountEnv(c.kind, acct);
+    const opts = loginOptions(c.kind);
+    const opt = opts.find((o) => o.id === option) ?? opts[0];
+    if (opt?.inline) return { mode: 'inline' as const, session: startInlineLogin(c, opt.id, env, acct === 'system' ? null : acct) };
+    return { mode: 'terminal' as const, command: loginCommand(c, opt?.id ?? null, env) };
+  }
+
+  loginSession(id: string) {
+    return loginSession(id);
+  }
+
+  cancelLogin(id: string) {
+    cancelLogin(id);
+    return true;
+  }
+
+  async signOut(id: string) {
+    const c = this.conn(id);
+    await signOut(c, this.accountEnv(c.kind));
+    return this.accountStatus(id);
+  }
+
+  async saveApiKey(id: string, key: string) {
+    const c = this.conn(id);
+    if (c.kind !== 'codex') throw new Error('Only Codex stores its own API key; others are kept by Specwing.');
+    await codexApiKeyLogin(c, key, this.accountEnv(c.kind));
+    return this.accountStatus(id);
+  }
+
+  setProviderSecrets(secrets: Record<string, string>) {
+    setProviderSecrets(secrets);
+    return true;
+  }
+
+  // ----------------------------------------------------------------- GitHub
+
+  githubStatus() {
+    return github.status();
+  }
+
+  githubLogin() {
+    return github.startLogin();
+  }
+
+  githubSession() {
+    return github.session();
+  }
+
+  githubCancel() {
+    github.cancel();
+    return true;
+  }
+
+  async githubLogout() {
+    await github.logout();
+    return github.status();
+  }
+
+  async githubIssues(projectId: string, search: string) {
+    const p = this.store.getProject(projectId);
+    if (!p) throw new Error('Choose a repository.');
+    const remote = parseGitHubRemote(p.remoteUrl);
+    if (!remote) throw new Error(`${p.name} has no GitHub remote.`);
+    return { repo: `${remote.owner}/${remote.repo}`, issues: await github.issues(`${remote.owner}/${remote.repo}`, search, p.root) };
+  }
+
   async probeConnection(id: string, live = false) {
     const c = this.store.getConnection(id);
     if (!c) throw new Error('Unknown connection');
-    const r = await this.adapters[c.kind].probe(c, { live });
+    const r = await this.adapter(c.kind).probe(c, { live });
     this.store.upsertConnection({ ...c, probeState: r.state, probeDetail: r.detail, version: r.version, executable: c.executable });
     return { ...r, connection: this.store.getConnection(id) };
   }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ROLE_DEFS } from '../../shared/roles';
 import type { SpecwingApi } from '../../shared/api';
 import { SKILL_CATALOG } from '../../shared/catalog';
 
@@ -37,6 +38,11 @@ const PATHS: Record<string, string> = {
   layout: 'M3 4h18v16H3zM3 9h18M9 9v11',
   palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-.9-.6-1.4-.6-2.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.6-9-8.6zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
   film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4',
+  key: 'M14 10a4 4 0 1 0-3.9 4.9L8 17H6v2H4v2H2v-3l6.1-6.1A4 4 0 0 0 14 10zM15.5 8.5h.01',
+  login: 'M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5',
+  pen: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3',
+  image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9.5h.01',
+  megaphone: 'M3 10v4h4l7 4V6L7 10zM17 9a4 4 0 0 1 0 6M7 14l1 5h2',
   flask: 'M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 19l-6-10V3M7 15h10',
   refresh: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -90,12 +96,8 @@ export function WingSpinner({ size = 40, label }: { size?: number; label?: strin
   );
 }
 
-export const ROLE_COLOR: Record<string, string> = {
-  analyst: '#a78bfa', project_manager: '#3cc7b4', developer: '#4C6FFF', qa: '#4cc38a', reviewer: '#e879a6', reporter: '#5bc0eb',
-};
-export const ROLE_LABEL: Record<string, string> = {
-  analyst: 'Analyst', project_manager: 'Project Manager', developer: 'Developer', qa: 'QA Engineer', reviewer: 'Code Reviewer', reporter: 'Delivery Reporter',
-};
+export const ROLE_COLOR: Record<string, string> = Object.fromEntries(ROLE_DEFS.map((r) => [r.id, r.color]));
+export const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLE_DEFS.map((r) => [r.id, r.label]));
 
 export function initials(name: string) {
   const parts = name.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);

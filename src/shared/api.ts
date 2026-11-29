@@ -2,11 +2,33 @@
 // Every method is validated again in the main process.
 import type {
   AssignInput, DeliveryTargetKind, Project, ProviderConnection, Task, TaskEvent, Worker, Decision, RoleId,
-  Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile,
+  Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile, AccountStatus,
 } from '../core/types.ts';
 export { PERMISSIONS, ACCESS_PRESETS } from '../core/types.ts';
 
-export type { AssignInput, DeliveryTargetKind, Project, ProviderConnection, Task, TaskEvent, Worker, Decision, RoleId, Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile };
+export type { AssignInput, DeliveryTargetKind, Project, ProviderConnection, Task, TaskEvent, Worker, Decision, RoleId, Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile, AccountStatus };
+
+/** Account status plus the login options the vendor CLI offers. */
+export type Account = AccountStatus & {
+  logins: { id: string; label: string; hint: string; inline: boolean }[];
+  install: { label: string; note: string; command: string } | null;
+  agents: number; // active agents on this connection
+  multiAccount: boolean;
+  activeAccount: string;
+  disabled: boolean;
+};
+
+export interface LoginSession {
+  connectionId: string;
+  option: string;
+  status: 'running' | 'done' | 'failed' | 'needs_terminal' | 'canceled';
+  url: string | null;
+  code: string | null;
+  tail: string[];
+  error: string | null;
+  startedAt: string;
+  accountId: string | null;
+}
 
 /** Where a terminal or folder opens: a task worktree, a job worktree or a repository root. */
 export type WorkspaceScope = { kind: 'task' | 'job' | 'project'; id: string };
@@ -34,6 +56,7 @@ export interface AppSettings {
   defaultTarget?: DeliveryTargetKind;
   defaultRepairRounds?: number;
   systemTerminal?: 'auto' | 'wt' | 'powershell' | 'cmd';
+  keepAwake?: 'on' | 'agent' | 'off';
   notifications?: boolean;
 }
 
@@ -52,7 +75,35 @@ export interface Snapshot {
   activity: AgentActivity[];
   loadouts: Record<string, AgentLoadout>;
   profiles: Record<string, AgentProfile>;
+  defaultConnection: string | null;
+  disabledAgents: string[];
 }
+
+export interface AgentCliEntry {
+  id: string; name: string; maker: string; tint: string; site: string; display: string; note: string | null; builtin: boolean;
+  installed: boolean; path: string | null; connectionId: string | null; version: string | null;
+  enabled: boolean; isDefault: boolean; args: string; canInstall: boolean; agents: number;
+}
+
+export interface ManagedAccount {
+  id: string; // "system" or a managed account id
+  label: string;
+  active: boolean;
+  state: AccountStatus['state'];
+  account: string | null;
+  method: string | null;
+  detail: string;
+}
+
+export interface GithubStatus {
+  installed: boolean;
+  signedIn: boolean;
+  account: string | null;
+  detail: string;
+  install: { command: string[]; note: string } | null;
+}
+
+export interface GithubIssue { number: number; title: string; url: string; labels: string[]; assignees: string[]; updatedAt: string }
 
 export interface UsageAgg { input: number; output: number; cache: number; cost: number; costRuns: number; runs: number; live: number; simulated: number; failed: number; ms: number }
 export interface Dashboard {
@@ -82,6 +133,8 @@ export interface UiState {
   terminalHeight: number;
   showSplash: boolean;
   density: 'comfortable' | 'compact';
+  onboarded?: boolean;
+  settingsSection?: string;
 }
 
 export type MenuCommand =
@@ -120,6 +173,42 @@ export interface SpecwingApi {
   probeConnection(id: string, live: boolean): Promise<any>;
   getDefaultTeam(): Promise<Record<string, string>>;
   setDefaultTeam(team: Record<string, string>): Promise<void>;
+  hireSquad(squadId: string, connectionId?: string | null): Promise<Worker[]>;
+  // accounts: vendor sign-in (SSO in the vendor's own terminal flow) and API keys
+  accountStatuses(probe?: boolean): Promise<Account[]>;
+  hireRoles(roles: RoleId[], connectionId?: string | null): Promise<Worker[]>;
+  useConnection(connectionId: string, scope: 'fixture' | 'all'): Promise<{ moved: number }>;
+  installCli(connectionId: string): Promise<{ opened: boolean; command: string }>;
+  loginSession(connectionId: string): Promise<LoginSession | null>;
+  cancelLogin(connectionId: string): Promise<void>;
+  openLoginPage(connectionId: string): Promise<boolean>;
+  // agent CLI catalog
+  agentCatalog(): Promise<AgentCliEntry[]>;
+  setAgentEnabled(id: string, enabled: boolean): Promise<AgentCliEntry[]>;
+  setDefaultConnection(connectionId: string | null): Promise<AgentCliEntry[]>;
+  setAgentArgs(id: string, args: string): Promise<AgentCliEntry[]>;
+  installAgentCli(id: string): Promise<{ opened: boolean; command: string }>;
+  openAgentSite(id: string): Promise<boolean>;
+  // several accounts per vendor
+  listAccounts(connectionId: string): Promise<ManagedAccount[]>;
+  addAccount(connectionId: string, option?: string | null): Promise<{ accountId: string; mode: 'inline' | 'terminal'; opened: boolean; session?: LoginSession; hint: string; command: string }>;
+  activateAccount(connectionId: string, accountId: string): Promise<ManagedAccount[]>;
+  renameAccount(connectionId: string, accountId: string, label: string): Promise<ManagedAccount[]>;
+  removeAccount(connectionId: string, accountId: string): Promise<ManagedAccount[]>;
+  // GitHub
+  githubStatus(): Promise<GithubStatus>;
+  githubLogin(): Promise<LoginSession>;
+  githubSession(): Promise<LoginSession | null>;
+  githubCancel(): Promise<void>;
+  githubLogout(): Promise<GithubStatus>;
+  githubOpenPage(): Promise<boolean>;
+  githubInstall(): Promise<{ opened: boolean; command: string }>;
+  githubIssues(projectId: string, search?: string): Promise<{ repo: string; issues: GithubIssue[] }>;
+  accountStatus(connectionId: string): Promise<Account>;
+  signIn(connectionId: string, option?: string | null): Promise<{ mode: 'inline' | 'terminal'; opened: boolean; session?: LoginSession; hint: string; command: string }>;
+  signOut(connectionId: string): Promise<Account>;
+  saveApiKey(connectionId: string, key: string): Promise<Account>;
+  clearApiKey(connectionId: string): Promise<Account>;
   activeRules(projectId: string): Promise<{ id: string; version: number; topic: string; rule: string; author: string; savedAt: string }[]>;
   ruleHistory(id: string): Promise<any[]>;
   saveRule(input: { projectId: string; topic: string; rule: string; id?: string }): Promise<unknown>;

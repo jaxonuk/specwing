@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { AgentProfile, McpServer, RoleId, Skill, Snapshot, Worker } from '../../../shared/api';
 import { ACCESS_PRESETS, PERMISSIONS } from '../../../shared/api';
-import { api, Button, Chip, Icon, ROLE_COLOR, ROLE_LABEL, cleanError, skillLabel } from '../ui';
+import { DEPARTMENTS, ROLE_BY_ID, ROLE_DEFS } from '../../../shared/roles';
+import { api, Button, Chip, Icon, ROLE_COLOR, cleanError, skillLabel } from '../ui';
 import { HAIRS, HAIR_STYLES, PixelAgent, SKINS, defaultProfile } from './pixel';
 
-const ROLES = Object.keys(ROLE_LABEL) as RoleId[];
-const ROLE_DEFAULT_PRESET: Record<string, string> = { analyst: 'viewer', project_manager: 'viewer', developer: 'maintainer', qa: 'maintainer', reviewer: 'reviewer', reporter: 'viewer' };
 
 export function newAgent(snap: Snapshot): Worker {
-  const conn = snap.connections.find((c) => c.kind !== 'fixture' && (c.probeState === 'verified_live' || c.probeState === 'installed')) ?? snap.connections[0];
+  const conn = snap.connections.find((c) => c.id === snap.defaultConnection) ?? snap.connections.find((c) => c.kind !== 'fixture' && !snap.disabledAgents.includes(c.kind) && (c.probeState === 'verified_live' || c.probeState === 'installed')) ?? snap.connections[0];
   return {
     id: '', name: '', role: 'developer', instructions: '', connectionId: conn?.id ?? 'conn_fixture', model: null, active: true, archived: false,
     operations: ACCESS_PRESETS.find((p) => p.id === 'maintainer')!.ops, projectScope: null, version: 0,
@@ -78,14 +77,26 @@ export function AgentEditor(props: { snap: Snapshot; worker: Worker; onClose: ()
               <label className="field"><span>Job title <em>shown in the office</em></span><input value={profile.title} onChange={(e) => setProfile({ ...profile, title: e.target.value })} placeholder="e.g. Frontend dev" /></label>
             </div>
             <div className="row2">
-              <label className="field"><span>Pipeline role</span>
+              <label className="field"><span>Role <em>{ROLE_BY_ID[w.role]?.pipeline ? 'ticket pipeline' : 'studio · direct jobs'}</em></span>
                 <select value={w.role} onChange={(e) => {
                   const role = e.target.value as RoleId;
-                  setW({ ...w, role, operations: isNew ? ACCESS_PRESETS.find((p) => p.id === ROLE_DEFAULT_PRESET[role])!.ops : w.operations });
-                }}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+                  const def = ROLE_BY_ID[role];
+                  setW({ ...w, role, operations: isNew ? [...def.operations] : w.operations, instructions: isNew && (!w.instructions || ROLE_DEFS.some((r) => r.instructions === w.instructions)) ? def.instructions : w.instructions });
+                  if (isNew) {
+                    setLoadout({ skills: def.skills.filter((x) => skills.some((s) => s.id === x)), mcp: def.mcp.filter((x) => mcp.some((m) => m.id === x)) });
+                    if (!profile.title || ROLE_DEFS.some((r) => r.title === profile.title)) setProfile({ ...profile, title: def.title });
+                  }
+                }}>
+                  {DEPARTMENTS.map((d) => (
+                    <optgroup key={d.id} label={d.label}>
+                      {ROLE_DEFS.filter((r) => r.department === d.id).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+                <em className="muted small">{ROLE_BY_ID[w.role]?.blurb}</em>
               </label>
               <label className="field"><span>Connection</span>
-                <select value={w.connectionId} onChange={(e) => setW({ ...w, connectionId: e.target.value })}>{snap.connections.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
+                <select value={w.connectionId} onChange={(e) => setW({ ...w, connectionId: e.target.value })}>{snap.connections.filter((c) => !snap.disabledAgents.includes(c.kind) || c.id === w.connectionId).map((c) => <option key={c.id} value={c.id}>{c.kind === 'fixture' ? 'Demo (simulated)' : c.label}</option>)}</select>
               </label>
             </div>
             {switching && <label className="check banner banner-warn"><input type="checkbox" checked={confirmSwitch} onChange={(e) => setConfirmSwitch(e.target.checked)} /> A different vendor will receive this agent's ticket and repository context.</label>}

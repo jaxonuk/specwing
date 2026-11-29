@@ -94,6 +94,10 @@ Read [`docs/BUILD-REPORT.md`](docs/BUILD-REPORT.md) before relying on anything. 
 - **Verified** (on Linux, Node 22.23, Git 2.43, Chrome 153): the coordinator, SQLite store, worktree isolation, checks, browser flows, automatic repair, local patch delivery, Local staging, PR delivery against a stand-in GitHub, recovery, cancellation. 30 automated tests pass (12 unit, 18 integration). The renderer was exercised in Chrome through a development harness.
 - **Not yet verified**: the Electron shell (main process, preload, tray, utility process), the Windows installer and portable build, and every live provider CLI. They are written but have not been launched. The first thing to do on Windows is the [first-run checklist](#first-run-on-windows).
 
+### Coming in 0.2 (in this branch)
+
+Specwing is becoming an **agent workspace**: besides the ticket pipeline (BA, PM, developer, QA, reviewer, reporter) you can hire a **UI/UX designer, brand designer, motion & video producer, writer, data analyst and DevOps engineer**, hire whole squads in one click, and **sign in to Codex (ChatGPT), Claude Code (Claude plan or company SSO) and Gemini CLI (Google)** from the Agents page. See [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
+
 ### What's new in this build
 
 - **Brand refresh.** Graphite/slate/cobalt palette from the brand kit, the wing logo, a dark title bar, and an animated loading screen while the coordinator starts (`build/splash/`, can be turned off in Settings).

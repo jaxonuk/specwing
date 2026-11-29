@@ -1,11 +1,13 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { run, which } from '../proc.ts';
+import { run } from '../proc.ts';
+import { locate } from '../locate.ts';
 import type { Adapter, AdapterResult, AdapterRunInput, ProbeResult } from './types.ts';
 import { classifyFailure, extractJson } from './types.ts';
 import { codexMcpArgs } from '../skills.ts';
 import type { ProviderConnection } from '../types.ts';
+import { extraArgs, providerEnv } from '../secrets.ts';
 
 /**
  * Resolve a command to an argv prefix that can be spawned without a shell.
@@ -13,18 +15,33 @@ import type { ProviderConnection } from '../types.ts';
  * shell, so we read the shim and call its Node entry point directly.
  */
 export function resolveExecutable(nameOrPath: string): string[] | null {
-  const found = path.isAbsolute(nameOrPath) ? (existsSync(nameOrPath) ? nameOrPath : null) : which(nameOrPath);
+  const found = locate(nameOrPath);
   if (!found) return null;
   const ext = path.extname(found).toLowerCase();
   if (ext === '.cmd' || ext === '.bat' || ext === '.ps1') {
-    const shim = readFileSync(found, 'utf8');
+    const sibling = found.slice(0, -ext.length) + '.exe';
+    if (existsSync(sibling)) return [sibling];
+    let shim = '';
+    try {
+      shim = readFileSync(found, 'utf8');
+    } catch {
+      /* unreadable shim */
+    }
+    // npm shims that launch a native binary (newer Claude Code and Codex packages)
+    const exe = shim.match(/"%~?dp0%?\\?([^"]+?\.exe)"/i);
+    if (exe) {
+      const p = path.resolve(path.dirname(found), exe[1]!.replace(/\\/g, path.sep));
+      if (existsSync(p)) return [p];
+    }
     const m = shim.match(/"%~?dp0%?\\?([^"]+?\.(?:c?js|mjs))"/i) ?? shim.match(/\$basedir[/\\]([^"\s]+?\.(?:c?js|mjs))/i);
-    if (!m) return null;
-    const entry = path.resolve(path.dirname(found), m[1]!.replace(/\\/g, path.sep));
-    if (!existsSync(entry)) return null;
-    const node = which('node');
-    if (!node) return null;
-    return [node, entry];
+    if (m) {
+      const entry = path.resolve(path.dirname(found), m[1]!.replace(/\\/g, path.sep));
+      const node = locate('node');
+      if (existsSync(entry) && node) return [node, entry];
+    }
+    // Unknown shim layout: let cmd.exe run it. Arguments are fixed flags; prompts travel on stdin.
+    if (ext !== '.ps1') return [process.env.ComSpec ?? 'cmd.exe', '/d', '/c', found];
+    return null;
   }
   return [found];
 }
@@ -77,7 +94,7 @@ class CliAdapter implements Adapter {
         detail: `Installed (${version}). Authentication is handled by the vendor: ${this.spec.authHint} Run "Verify" to make a small live call.` };
     }
     const live = await run([...argv, ...(this.spec.liveProbeArgs ?? [])], {
-      cwd: os.tmpdir(), timeoutMs: 90_000, input: 'Reply with the single word: ready',
+      cwd: os.tmpdir(), timeoutMs: 90_000, input: 'Reply with the single word: ready', env: { ...process.env, NO_COLOR: '1', ...providerEnv(this.kind) },
     });
     const out = live.stdout + live.stderr;
     if (live.code === 0) {
@@ -97,9 +114,13 @@ class CliAdapter implements Adapter {
     if (!argv) return { ...base, status: 'error', summary: `${this.displayName} is not installed on this host (${input.connection.host}).` };
     input.onProviderCallStarted();
     let lineBuf = '';
-    const r = await run([...argv, ...this.spec.buildArgs(input)], {
+    const built = this.spec.buildArgs(input);
+    const extra = extraArgs(this.kind);
+    // Owner-added arguments go before Codex's trailing "-" (prompt on stdin), otherwise at the end.
+    const args = extra.length && built[built.length - 1] === '-' ? [...built.slice(0, -1), ...extra, '-'] : [...built, ...extra];
+    const r = await run([...argv, ...args], {
       cwd: input.worktree,
-      env: { ...process.env, NO_COLOR: '1' },
+      env: { ...process.env, NO_COLOR: '1', ...providerEnv(this.kind) },
       input: input.prompt, // ticket text travels on stdin, never through argv or a shell
       signal: input.signal,
       timeoutMs: 30 * 60_000,
@@ -166,6 +187,12 @@ export function describeEvent(ev: any): string | null {
     return null;
   }
   if (ev.type === 'result') return `${ev.is_error ? '✗' : '✓'} ${short(ev.result ?? ev.subtype, 400)}${ev.total_cost_usd ? ` · $${Number(ev.total_cost_usd).toFixed(3)}` : ''}`;
+  // Gemini CLI (--output-format stream-json)
+  if (ev.type === 'init' && (ev.session_id || ev.model)) return `● session ${ev.model ?? ''}`;
+  if (ev.type === 'message' && ev.role === 'assistant') return ev.delta ? null : (typeof ev.content === 'string' ? ev.content : null);
+  if (ev.type === 'tool_use' && ev.tool_name) return `▸ ${ev.tool_name} ${short(ev.parameters?.command ?? ev.parameters?.file_path ?? ev.parameters?.absolute_path ?? ev.parameters)}`;
+  if (ev.type === 'tool_result' && ev.tool_id !== undefined) return `  ↳ ${ev.status ?? 'done'}${ev.error ? `: ${short(ev.error?.message ?? ev.error, 200)}` : ''}`;
+  if (ev.type === 'result' && ev.stats && ev.is_error === undefined) return `${ev.status === 'error' ? '✗' : '✓'} done${ev.stats.total_tokens ? ` · ${ev.stats.total_tokens} tokens` : ''}`;
   // Codex
   if (ev.type === 'item.completed' || ev.type === 'item.started') {
     const it = ev.item ?? {};
@@ -273,6 +300,53 @@ export const claudeAdapter = new CliAdapter({
           };
         }
       }
+    }
+    return { text, model, usage, error };
+  },
+});
+
+/**
+ * Gemini CLI headless mode: `gemini -p <lead> --output-format stream-json`; the full prompt is piped on
+ * stdin and appended to the -p text. Tools that need approval are skipped in headless mode, so writable
+ * runs pass an approval mode: auto_edit for file edits, yolo only when the agent may run commands.
+ */
+export function geminiArgs(i: AdapterRunInput): string[] {
+  const mayRun = i.worker.operations.includes('run_commands');
+  return [
+    '-p', 'Follow the task given on standard input.',
+    '--output-format', 'stream-json',
+    ...(i.writable ? ['--approval-mode', mayRun ? 'yolo' : 'auto_edit'] : []),
+    ...(i.extras?.skills ?? []).flatMap((s) => ['--include-directories', s.dir]),
+    ...(i.worker.model ? ['--model', i.worker.model] : []),
+  ];
+}
+
+export const geminiAdapter = new CliAdapter({
+  kind: 'gemini',
+  displayName: 'Gemini CLI',
+  defaultCommand: process.env.SPECWING_GEMINI_CMD ?? 'gemini',
+  versionArgs: ['--version'],
+  helpArgs: ['--help'],
+  requiredFlags: ['--output-format', '--prompt'],
+  authHint: 'press "Sign in" on the Agents page (Login with Google), or save a GEMINI_API_KEY.',
+  liveProbeArgs: ['-p', 'Reply to the text on standard input.', '--output-format', 'json'],
+  buildArgs: (i) => geminiArgs(i),
+  parse: (stdout) => {
+    let text = '';
+    let model: string | null = null;
+    let usage: AdapterResult['usage'] = null;
+    let error: string | null = null;
+    for (const ev of jsonLines(stdout)) {
+      if (typeof ev.response === 'string') text = ev.response; // --output-format json
+      if (ev.type === 'init' && ev.model) model = String(ev.model);
+      if (ev.type === 'message' && ev.role === 'assistant' && typeof ev.content === 'string') text = ev.delta ? text + ev.content : ev.content;
+      if (ev.type === 'error' && ev.severity !== 'warning') error = String(ev.message ?? 'Gemini CLI reported an error');
+      if (ev.error && typeof ev.error === 'object' && ev.error.message) error = String(ev.error.message);
+      const st = ev.stats;
+      if (st && (st.input_tokens !== undefined || st.total_tokens !== undefined)) {
+        usage = { inputTokens: st.input_tokens ?? st.input, outputTokens: st.output_tokens ?? st.output, cacheReadTokens: st.cached };
+      }
+      if (ev.type === 'result' && ev.status === 'error' && !error) error = String(ev.error?.message ?? 'Gemini CLI run failed');
     }
     return { text, model, usage, error };
   },

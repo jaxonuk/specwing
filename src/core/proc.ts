@@ -202,7 +202,8 @@ export function which(name: string, envPath = process.env.PATH ?? process.env.Pa
       ? (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').map((e) => e.toLowerCase())
       : [''];
   for (const d of dirs) {
-    for (const ext of process.platform === 'win32' ? ['', ...exts] : exts) {
+    // On Windows an extensionless match is usually npm's sh script, which cannot be spawned: try it last, and only for names that already carry an extension.
+    for (const ext of process.platform === 'win32' ? (path.extname(name) ? ['', ...exts] : exts) : exts) {
       const p = path.join(d.replace(/^"|"$/g, ''), name + ext);
       try {
         if (existsSync(p) && statSync(p).isFile()) return p;

@@ -1,19 +1,23 @@
 import {
-  app, BrowserWindow, Menu, Tray, Notification, dialog, ipcMain, shell, clipboard, nativeImage, utilityProcess, session,
+  app, BrowserWindow, Menu, Tray, Notification, dialog, ipcMain, shell, clipboard, nativeImage, utilityProcess, session, safeStorage, powerSaveBlocker,
   WebContentsView, type IpcMainInvokeEvent, type UtilityProcess, type MenuItemConstructorOptions,
 } from 'electron';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import type { MenuCommand, UiState, WorkspaceScope } from '../shared/api';
 import { which } from '../core/proc.ts';
+import { AGENT_CLI_BY_ID } from '../shared/agents.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged && !!process.env.ELECTRON_RENDERER_URL;
 const resources = app.isPackaged ? process.resourcesPath : path.resolve(here, '..', '..');
 const dataDir = path.join(app.getPath('userData'), 'data');
 const uiStateFile = path.join(app.getPath('userData'), 'ui-state.json');
+const keysFile = path.join(app.getPath('userData'), 'provider-keys.json');
+const KEY_KINDS = ['claude', 'gemini']; // Codex keeps its own key store (codex login --with-api-key)
 
 let win: BrowserWindow | null = null;
 let splash: BrowserWindow | null = null;
@@ -23,6 +27,9 @@ let worker: UtilityProcess | null = null;
 let quitting = false;
 let workerRestarts = 0;
 const activeTasks = new Set<string>();
+const runningJobs = new Set<string>();
+let keepAwake: 'on' | 'agent' | 'off' = 'agent';
+let awakeId: number | null = null;
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 let nextId = 1;
 
@@ -55,11 +62,15 @@ function startWorker() {
     } else if (msg.type === 'log') {
       broadcast('sw:log', { taskId: msg.taskId, chunk: msg.chunk, workerId: msg.workerId, jobId: msg.jobId, termId: msg.termId });
     } else if (msg.type === 'job') {
+      if (msg.job?.status === 'running') runningJobs.add(msg.job.id);
+      else runningJobs.delete(msg.job?.id);
+      updateAwake();
       broadcast('sw:job', msg.job);
     } else if (msg.type === 'notify') {
       notify(msg.taskId, msg.title, msg.body);
     } else if (msg.type === 'ready') {
       splashProgress(7, 'Loading workspace');
+      void pushSecrets();
       void rpc('snapshot').then((s) => {
         for (const t of s.tasks) if (isActive(t.status)) activeTasks.add(t.id);
         updateTray();
@@ -95,6 +106,17 @@ function trackActivity(e: { taskId: string; kind: string; data: any }) {
   if (isActive(e.data.status)) activeTasks.add(e.taskId);
   else activeTasks.delete(e.taskId);
   updateTray();
+  updateAwake();
+}
+
+/** Keep the computer awake: always, only while agents work, or never. The lid and power button still follow the OS. */
+function updateAwake() {
+  const want = keepAwake === 'on' || (keepAwake === 'agent' && activeTasks.size + runningJobs.size > 0);
+  if (want && awakeId === null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+  if (!want && awakeId !== null) {
+    powerSaveBlocker.stop(awakeId);
+    awakeId = null;
+  }
 }
 
 function broadcast(channel: string, payload: unknown) {
@@ -245,6 +267,70 @@ async function openSystemTerminal(dir: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------- provider sign-in & API keys
+
+/** API keys encrypted with the OS keychain (DPAPI on Windows, Keychain on macOS, libsecret on Linux). */
+function loadKeys(): Record<string, string> {
+  if (!existsSync(keysFile) || !safeStorage.isEncryptionAvailable()) return {};
+  try {
+    const raw = JSON.parse(readFileSync(keysFile, 'utf8')) as Record<string, string>;
+    return Object.fromEntries(Object.entries(raw).filter(([k]) => KEY_KINDS.includes(k)).map(([k, v]) => [k, safeStorage.decryptString(Buffer.from(v, 'base64'))]));
+  } catch {
+    return {};
+  }
+}
+
+function storeKey(kind: string, key: string | null) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('This computer has no OS keychain available, so Specwing cannot store API keys safely. Set the environment variable instead.');
+  let raw: Record<string, string> = {};
+  try {
+    raw = existsSync(keysFile) ? JSON.parse(readFileSync(keysFile, 'utf8')) : {};
+  } catch {
+    raw = {};
+  }
+  if (key) raw[kind] = safeStorage.encryptString(key).toString('base64');
+  else delete raw[kind];
+  writeFileSync(keysFile, JSON.stringify(raw), { mode: 0o600 });
+}
+
+async function pushSecrets() {
+  await rpc('setProviderSecrets', { secrets: loadKeys() }).catch(() => undefined);
+}
+
+const shq = (a: string) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `'${a.replace(/'/g, `'\\''`)}'`);
+const cmdq = (a: string) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${a.replace(/"/g, '""')}"`);
+
+/** Run a vendor login command in a visible terminal so its browser SSO and prompts work normally. argv comes from the coordinator. */
+function openCommandTerminal(argv: string[], title: string, env: Record<string, string> = {}): boolean {
+  const opts = { cwd: os.homedir(), detached: true, stdio: 'ignore' as const, windowsHide: false };
+  try {
+    if (process.platform === 'win32') {
+      const sets = Object.entries(env).map(([k, v]) => `set "${k}=${v.replace(/"/g, '')}" && `).join('');
+      const line = `title ${title.replace(/[&|<>^"]/g, '')} && ${sets}${argv.map(cmdq).join(' ')}`;
+      spawn(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/k', `"${line}"`], { ...opts, windowsVerbatimArguments: true }).unref();
+    } else if (process.platform === 'darwin') {
+      const envs = Object.entries(env).map(([k, v]) => `${k}=${shq(v)} `).join('');
+      const line = (envs ? `env ${envs}` : '') + argv.map(shq).join(' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      spawn('osascript', ['-e', `tell application "Terminal" to do script "${line}"`, '-e', 'tell application "Terminal" to activate'], opts).unref();
+    } else {
+      const term = which('x-terminal-emulator') ?? which('gnome-terminal') ?? which('konsole') ?? which('xterm');
+      if (!term) return false;
+      const full = Object.keys(env).length ? ['env', ...Object.entries(env).map(([k, v]) => `${k}=${v}`), ...argv] : argv;
+      spawn(term, path.basename(term) === 'gnome-terminal' ? ['--', ...full] : ['-e', ...full], opts).unref();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Open a terminal for a vendor login, or pass an in-app sign-in session through to the renderer. */
+function loginResult(r: { mode: 'inline'; session: unknown } | { mode: 'terminal'; command: { argv: string[]; env?: Record<string, string>; title: string; hint: string } }) {
+  if (r.mode === 'inline') return { mode: 'inline', opened: true, session: r.session, hint: '', command: '' };
+  const opened = openCommandTerminal(r.command.argv, r.command.title, r.command.env ?? {});
+  return { mode: 'terminal', opened, hint: r.command.hint, command: r.command.argv.map(cmdq).join(' ') };
 }
 
 function showWindow() {
@@ -470,6 +556,99 @@ function registerIpc() {
   });
   handle('probeConnection', (cid: unknown, live: unknown) => rpc('probeConnection', { id: id(cid), live: bool(live) }));
   handle('getDefaultTeam', () => rpc('getDefaultTeam'));
+  handle('hireSquad', (squadId: unknown, connectionId: unknown) => rpc('hireSquad', { squadId: str(squadId, 30), connectionId: connectionId ? id(connectionId) : null }));
+  // ---- accounts (vendor sign-in)
+  handle('accountStatuses', (probe: unknown) => rpc('accountStatuses', { probe: bool(probe) }));
+  handle('hireRoles', (roles: unknown, connectionId: unknown) => rpc('hireRoles', { roles: strList(roles, 30), connectionId: connectionId ? id(connectionId) : null }));
+  handle('useConnection', (cid: unknown, scope: unknown) => rpc('useConnection', { id: id(cid), scope: scope === 'all' ? 'all' : 'fixture' }));
+  handle('installCli', async (cid: unknown) => {
+    const cmd: { argv: string[]; label: string; note: string } = await rpc('installCommand', { id: id(cid) });
+    return { opened: openCommandTerminal(cmd.argv, `Specwing · ${cmd.label}`), command: cmd.argv.map(cmdq).join(' ') };
+  });
+  handle('loginSession', (cid: unknown) => rpc('loginSession', { id: id(cid) }));
+  handle('cancelLogin', (cid: unknown) => rpc('cancelLogin', { id: id(cid) }));
+  handle('openLoginPage', async (cid: unknown) => {
+    const s: { url: string | null } | null = await rpc('loginSession', { id: id(cid) });
+    if (!s?.url) return false;
+    const u = new URL(s.url);
+    if (u.protocol !== 'https:' || !/^(auth\.openai\.com|chatgpt\.com|claude\.ai|console\.anthropic\.com|platform\.claude\.com|accounts\.google\.com|github\.com)$/i.test(u.hostname)) return false;
+    await shell.openExternal(u.toString());
+    return true;
+  });
+  handle('accountStatus', (cid: unknown) => rpc('accountStatus', { id: id(cid) }));
+  handle('signIn', async (cid: unknown, option: unknown) => {
+    return loginResult(await rpc('startLogin', { id: id(cid), option: option ? str(option, 30) : null }));
+  });
+  handle('addAccount', async (cid: unknown, option: unknown) => {
+    const r = await rpc('addAccount', { id: id(cid), option: option ? str(option, 30) : null });
+    return { accountId: r.accountId, ...loginResult(r) };
+  });
+  handle('listAccounts', (cid: unknown) => rpc('listAccounts', { id: id(cid) }));
+  handle('activateAccount', (cid: unknown, aid: unknown) => rpc('activateAccount', { id: id(cid), accountId: aid === 'system' ? 'system' : id(aid) }));
+  handle('renameAccount', (cid: unknown, aid: unknown, label: unknown) => rpc('renameAccount', { id: id(cid), accountId: id(aid), label: str(label, 40) }));
+  handle('removeAccount', (cid: unknown, aid: unknown) => rpc('removeAccount', { id: id(cid), accountId: id(aid) }));
+  // ---- agent CLI catalog
+  const cliId = (v: unknown) => {
+    const s = str(v, 30);
+    if (!AGENT_CLI_BY_ID[s]) throw new Error('Unknown agent CLI');
+    return s;
+  };
+  handle('agentCatalog', () => rpc('agentCatalog'));
+  handle('setAgentEnabled', (aid: unknown, en: unknown) => rpc('setAgentEnabled', { id: cliId(aid), enabled: bool(en) }));
+  handle('setDefaultConnection', (cid: unknown) => rpc('setDefaultConnection', { id: cid ? id(cid) : null }));
+  handle('setAgentArgs', (aid: unknown, args: unknown) => rpc('setAgentArgs', { id: cliId(aid), args: str(args ?? '', 400) }));
+  handle('installAgentCli', async (aid: unknown) => {
+    const cmd: { argv: string[]; label: string } = await rpc('installCommandFor', { kind: cliId(aid) });
+    return { opened: openCommandTerminal(cmd.argv, `Specwing · ${cmd.label}`), command: cmd.argv.map(cmdq).join(' ') };
+  });
+  handle('openAgentSite', async (aid: unknown) => {
+    const site = AGENT_CLI_BY_ID[cliId(aid)]!.site;
+    if (!site.startsWith('https://')) return false;
+    await shell.openExternal(site);
+    return true;
+  });
+  // ---- GitHub
+  handle('githubStatus', () => rpc('githubStatus'));
+  handle('githubLogin', () => rpc('githubLogin'));
+  handle('githubSession', () => rpc('githubSession'));
+  handle('githubCancel', () => rpc('githubCancel'));
+  handle('githubLogout', () => rpc('githubLogout'));
+  handle('githubOpenPage', async () => {
+    const s: { url: string | null } | null = await rpc('githubSession');
+    if (!s?.url || !/^https:\/\/github\.com\//.test(s.url)) return false;
+    await shell.openExternal(s.url);
+    return true;
+  });
+  handle('githubInstall', async () => {
+    const st: { install: { command: string[] } | null } = await rpc('githubStatus');
+    if (!st.install) {
+      await shell.openExternal('https://cli.github.com/');
+      return { opened: true, command: '' };
+    }
+    return { opened: openCommandTerminal(st.install.command, 'Specwing · Install GitHub CLI'), command: st.install.command.join(' ') };
+  });
+  handle('githubIssues', (pid: unknown, q: unknown) => rpc('githubIssues', { projectId: id(pid), search: str(q ?? '', 200) }));
+  handle('signOut', (cid: unknown) => rpc('signOut', { id: id(cid) }));
+  handle('saveApiKey', async (cid: unknown, key: unknown) => {
+    const k = str(key, 500).trim();
+    if (!/^[\x21-\x7e]{8,500}$/.test(k)) throw new Error('That does not look like an API key.');
+    const snap = await rpc('snapshot');
+    const conn = snap.connections.find((c: any) => c.id === id(cid));
+    if (!conn) throw new Error('Unknown connection');
+    if (conn.kind === 'codex') return rpc('saveApiKey', { id: conn.id, key: k });
+    if (!KEY_KINDS.includes(conn.kind)) throw new Error(`${conn.label} signs in with the vendor's own flow only.`);
+    storeKey(conn.kind, k);
+    await pushSecrets();
+    return rpc('accountStatus', { id: conn.id });
+  });
+  handle('clearApiKey', async (cid: unknown) => {
+    const snap = await rpc('snapshot');
+    const conn = snap.connections.find((c: any) => c.id === id(cid));
+    if (!conn) throw new Error('Unknown connection');
+    if (KEY_KINDS.includes(conn.kind)) storeKey(conn.kind, null);
+    await pushSecrets();
+    return rpc('accountStatus', { id: conn.id });
+  });
   handle('setDefaultTeam', (team: any) => rpc('setDefaultTeam', { team: Object.fromEntries(Object.entries(team ?? {}).map(([k, v]) => [str(k, 30), id(v)])) }));
   handle('activeRules', (projectId: unknown) => rpc('activeRules', { projectId: id(projectId) }));
   handle('ruleHistory', (rid: unknown) => rpc('ruleHistory', { id: id(rid) }));
@@ -557,6 +736,10 @@ function registerIpc() {
     if (['pull_request', 'local_patch', 'staging'].includes(st?.defaultTarget)) out.defaultTarget = st.defaultTarget;
     if (st?.defaultRepairRounds !== undefined) out.defaultRepairRounds = Math.max(0, Math.min(5, Number(st.defaultRepairRounds) || 0));
     if (['auto', 'wt', 'powershell', 'cmd'].includes(st?.systemTerminal)) out.systemTerminal = st.systemTerminal;
+    if (['on', 'agent', 'off'].includes(st?.keepAwake)) {
+      out.keepAwake = keepAwake = st.keepAwake;
+      updateAwake();
+    }
     if (st?.notifications !== undefined) out.notifications = notificationsOn = bool(st.notifications);
     return rpc('setAppSettings', { settings: out });
   });
@@ -565,7 +748,7 @@ function registerIpc() {
     return rest;
   });
   handle('saveUiState', (s: any) => {
-    const allowed = ['projectId', 'taskId', 'view', 'sidebarWidth', 'inspectorWidth', 'evidenceTab', 'inspectorTab', 'drawerOpen', 'terminalOpen', 'terminalHeight', 'showSplash', 'density'];
+    const allowed = ['onboarded', 'settingsSection', 'projectId', 'taskId', 'view', 'sidebarWidth', 'inspectorWidth', 'evidenceTab', 'inspectorTab', 'drawerOpen', 'terminalOpen', 'terminalHeight', 'showSplash', 'density'];
     saveUi(Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => allowed.includes(k))));
   });
 }
@@ -608,7 +791,11 @@ app.whenReady().then(() => {
   buildMenu();
   createSplash();
   startWorker();
-  void rpc('getAppSettings').then((st: { notifications?: boolean }) => (notificationsOn = st?.notifications !== false)).catch(() => undefined);
+  void rpc('getAppSettings').then((st: { notifications?: boolean; keepAwake?: 'on' | 'agent' | 'off' }) => {
+    notificationsOn = st?.notifications !== false;
+    keepAwake = st?.keepAwake ?? 'agent';
+    updateAwake();
+  }).catch(() => undefined);
   const icon = nativeImage.createFromPath(path.join(resources, 'build', 'icon.png'));
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon.resize({ width: 16, height: 16 }));
   tray.on('click', showWindow);

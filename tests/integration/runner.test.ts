@@ -160,7 +160,7 @@ test('provider quota pauses with the checkpoint intact, then retry completes', a
   const c = await makeCoordinator();
   const p = await c.createSampleProject();
   c.store.saveRule(p.id, 'Unavailable inventory', 'Show it disabled', 'Owner');
-  const real = c.adapters.fixture;
+  const real = c.adapters.fixture!;
   let limited = true;
   const flaky: Adapter = {
     kind: 'fixture', displayName: 'flaky', probe: real.probe.bind(real),
