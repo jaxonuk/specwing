@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { DOWNLOADS, REPO, SITE, VERSION } from '@/lib/site';
+import { DOWNLOADS, SITE, VERSION } from '@/lib/site';
 
 export default function Footer() {
   return (
@@ -12,8 +12,8 @@ export default function Footer() {
         </div>
         <div className="footer__cols">
           <div><b>Product</b><Link href="/#tour">How it works</Link><Link href="/#film">Film</Link><Link href="/#studio">Studio</Link><Link href="/pricing">Pricing</Link><Link href="/changelog">Changelog</Link></div>
-          <div><b>Download</b><a href={DOWNLOADS.installer}>Windows installer</a><a href={DOWNLOADS.portable}>Portable .exe</a><a href={DOWNLOADS.releases}>Build files</a></div>
-          <div><b>Resources</b><a href={REPO}>GitHub</a><a href={`${REPO}/issues`}>Report an issue</a><Link href="/#faq">FAQ</Link></div>
+          <div><b>Download</b><a href={DOWNLOADS.installer}>Windows installer</a><a href={DOWNLOADS.portable}>Portable .exe</a></div>
+          <div><b>Resources</b><Link href="/#faq">FAQ</Link></div>
           <div><b>Legal</b><Link href="/terms">Terms of Service</Link><Link href="/privacy">Privacy Policy</Link></div>
         </div>
       </div>

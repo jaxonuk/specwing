@@ -198,7 +198,7 @@ export default function Home() {
               <a href={DOWNLOADS.installer} className="btn btn--primary btn--lg magnetic"><WinLogo />Download installer</a>
               <a href={DOWNLOADS.portable} className="btn btn--ghost btn--lg">Portable .exe</a>
             </div>
-            <p className="fine">Free during the beta · Windows 11 x64 · Git for Windows required · v{VERSION} · <a href={DOWNLOADS.releases}>Build files and checksums</a></p>
+            <p className="fine">Free during the beta · Windows 11 x64 · Git for Windows required · v{VERSION}</p>
           </div>
           <div className="cta__art"><Image src="/assets/wing.webp" alt="" width={1600} height={900} sizes="(max-width: 900px) 100vw, 560px" /></div>
         </div>

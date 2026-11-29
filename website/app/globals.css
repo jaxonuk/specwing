@@ -332,9 +332,7 @@ thead .us{background:linear-gradient(135deg,rgba(76,111,255,.22),rgba(122,92,255
   background:linear-gradient(180deg,#FFFFFF 35%,#C3CCEB);-webkit-background-clip:text;background-clip:text;color:transparent}
 .split.is-in .w{opacity:1;transform:none;filter:none}
 
-/* nav: github + mobile menu */
-.nav__gh{display:inline-flex;align-items:center;gap:6px}
-.nav__gh span{display:none}
+/* nav: mobile menu */
 .nav__menu{display:none;margin-left:6px;width:44px;height:44px;border-radius:10px;border:1px solid var(--border);background:rgba(27,31,38,.6);cursor:pointer;position:relative}
 .nav__menu span{position:absolute;left:12px;right:12px;height:1.5px;background:var(--cloud);transition:transform .3s var(--ease),top .3s var(--ease)}
 .nav__menu span:first-child{top:17px}.nav__menu span:last-child{top:25px}
@@ -447,7 +445,6 @@ main>.faq{padding-top:120px}
   .nav__cta{margin-left:auto}
   .nav.is-open .nav__links{display:flex;position:absolute;left:0;right:0;top:64px;flex-direction:column;gap:0;padding:8px 24px 18px;background:rgba(13,15,19,.97);border-bottom:1px solid var(--line)}
   .nav.is-open .nav__links a{padding:14px 0;font-size:17px;border-bottom:1px solid var(--line)}
-  .nav.is-open .nav__gh span{display:inline}
   .release{grid-template-columns:minmax(0,1fr);gap:12px}
 }
 @media (prefers-reduced-motion:reduce){

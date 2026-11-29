@@ -5,7 +5,7 @@ import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Effects from '@/components/Effects';
 import JsonLd from '@/components/JsonLd';
-import { REPO, SITE, SITE_URL } from '@/lib/site';
+import { SITE, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-inter', display: 'swap' });
@@ -48,8 +48,7 @@ const org = {
   '@type': 'Organization',
   name: SITE.name,
   url: SITE_URL,
-  logo: `${SITE_URL}/assets/icon-512.png`,
-  sameAs: [REPO]
+  logo: `${SITE_URL}/assets/icon-512.png`
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
