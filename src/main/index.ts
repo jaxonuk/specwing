@@ -730,6 +730,24 @@ function registerIpc() {
     workerId: id(wid), profile: { title: p?.title === undefined ? undefined : str(p.title, 40), skin: Number(p?.skin) || 0, hair: Number(p?.hair) || 0, hairStyle: Number(p?.hairStyle) || 0 },
   }));
   handle('dashboard', () => rpc('dashboard'));
+  // ---- the office
+  handle('officeSend', (i: any) => rpc('officeSend', { text: str(i?.text, 8000), projectId: i?.projectId ? id(i.projectId) : null }));
+  handle('officeAnswer', (i: any) => rpc('officeAnswer', { messageId: id(i?.messageId), answer: str(i?.answer, 2000) }));
+  handle('officeClear', () => rpc('officeClear'));
+  handle('setWorkspace', (p: any) => rpc('setWorkspace', {
+    profile: {
+      name: p?.name === undefined ? undefined : str(p.name, 80), kind: p?.kind === undefined ? undefined : str(p.kind, 20),
+      owner: p?.owner === undefined ? undefined : str(p.owner, 60), about: p?.about === undefined ? undefined : str(p.about, 600),
+      setupDone: p?.setupDone === undefined ? undefined : bool(p.setupDone),
+    },
+  }));
+  handle('setCatalog', (c: any) => {
+    if (!c || typeof c !== 'object' || JSON.stringify(c).length > 400_000) throw new Error('Invalid catalog');
+    return rpc('setCatalog', { catalog: { departments: c.departments, roles: c.roles, packs: c.packs } });
+  });
+  handle('createWorkspace', (name: unknown) => rpc('createWorkspace', { name: str(name, 80) }));
+  handle('setMemory', (wid: unknown, notes: unknown) => rpc('setMemory', { workerId: id(wid), notes: (Array.isArray(notes) ? notes.slice(0, 40) : []).map((n) => str(n, 300)) }));
+  handle('markReviewed', (ids: unknown) => rpc('markReviewed', { ids: (Array.isArray(ids) ? ids.slice(0, 200) : []).map(id) }));
   handle('getAppSettings', () => rpc('getAppSettings'));
   handle('setAppSettings', (st: any) => {
     const out: Record<string, unknown> = {};
@@ -748,7 +766,7 @@ function registerIpc() {
     return rest;
   });
   handle('saveUiState', (s: any) => {
-    const allowed = ['onboarded', 'settingsSection', 'projectId', 'taskId', 'view', 'sidebarWidth', 'inspectorWidth', 'evidenceTab', 'inspectorTab', 'drawerOpen', 'terminalOpen', 'terminalHeight', 'showSplash', 'density'];
+    const allowed = ['tab', 'needsCollapsed', 'theme', 'memberId', 'memberTab', 'onboarded', 'settingsSection', 'projectId', 'taskId', 'view', 'sidebarWidth', 'inspectorWidth', 'evidenceTab', 'inspectorTab', 'drawerOpen', 'terminalOpen', 'terminalHeight', 'showSplash', 'density'];
     saveUi(Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => allowed.includes(k))));
   });
 }

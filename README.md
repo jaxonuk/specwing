@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2011%20x64-4C6FFF?style=for-the-badge&logo=windows&logoColor=white"></a>
-  <img alt="Version 0.1.0 beta" src="https://img.shields.io/badge/version-0.1.0%20beta-1B1F26?style=for-the-badge">
+  <a href="https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.2.0/Specwing-0.2.0-win-x64-setup.exe"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows%2011%20x64-4C6FFF?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <img alt="Version 0.2.0 beta" src="https://img.shields.io/badge/version-0.2.0%20beta-1B1F26?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -25,17 +25,17 @@
 
 | | File | Size | SHA-256 |
 |---|---|---|---|
-| **Installer** (recommended) | [Specwing-0.1.0-win-x64-setup.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-setup.exe) | 99 MB | `d9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326` |
-| **Portable** (no install) | [Specwing-0.1.0-win-x64-portable.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.1.0/Specwing-0.1.0-win-x64-portable.exe) | 91 MB | `a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0` |
+| **Installer** (recommended) | [Specwing-0.2.0-win-x64-setup.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.2.0/Specwing-0.2.0-win-x64-setup.exe) | 99 MB | see `release-manifest.json` |
+| **Portable** (no install) | [Specwing-0.2.0-win-x64-portable.exe](https://github.com/jaxonuk/specwing/raw/refs/heads/main/release/0.2.0/Specwing-0.2.0-win-x64-portable.exe) | 91 MB | see `release-manifest.json` |
 
 Beta for **Windows 11 x64**. You also need [Git for Windows](https://git-scm.com/download/win) on your `PATH`; Microsoft Edge (built in) or Google Chrome runs the browser checks.
 
 > **The build is not code-signed yet.** Windows SmartScreen will show "Windows protected your PC" on first launch. Choose **More info → Run anyway**. You can check the download first:
 > ```powershell
-> Get-FileHash .\Specwing-0.1.0-win-x64-setup.exe -Algorithm SHA256
+> Get-FileHash .\Specwing-0.2.0-win-x64-setup.exe -Algorithm SHA256
 > ```
 
-Build files and `release-manifest.json`: [`release/0.1.0`](release/0.1.0). Release notes: [`docs/releases/v0.1.0.md`](docs/releases/v0.1.0.md).
+Build files and `release-manifest.json`: [`release/0.2.0`](release/0.2.0). Release notes: [`docs/releases/v0.2.0.md`](docs/releases/v0.2.0.md) (previous: [v0.1.0](docs/releases/v0.1.0.md)).
 
 ## How it works
 
@@ -94,9 +94,9 @@ Read [`docs/BUILD-REPORT.md`](docs/BUILD-REPORT.md) before relying on anything. 
 - **Verified** (on Linux, Node 22.23, Git 2.43, Chrome 153): the coordinator, SQLite store, worktree isolation, checks, browser flows, automatic repair, local patch delivery, Local staging, PR delivery against a stand-in GitHub, recovery, cancellation. 30 automated tests pass (12 unit, 18 integration). The renderer was exercised in Chrome through a development harness.
 - **Not yet verified**: the Electron shell (main process, preload, tray, utility process), the Windows installer and portable build, and every live provider CLI. They are written but have not been launched. The first thing to do on Windows is the [first-run checklist](#first-run-on-windows).
 
-### Coming in 0.2 (in this branch)
+### New in 0.2: Specwing Studio
 
-Specwing is becoming an **agent workspace**: besides the ticket pipeline (BA, PM, developer, QA, reviewer, reporter) you can hire a **UI/UX designer, brand designer, motion & video producer, writer, data analyst and DevOps engineer**, hire whole squads in one click, and **sign in to Codex (ChatGPT), Claude Code (Claude plan or company SSO) and Gemini CLI (Google)** from the Agents page. See [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
+Tell **Wing, the studio manager**, what you need; Wing hands each piece to the right teammate in an isometric studio and brings back only what needs you (Needs you board, Tasks, Pulse, Chat, Customize studio). Specwing is now an **agent workspace**: besides the ticket pipeline (BA, PM, developer, QA, reviewer, reporter) you can hire a **UI/UX designer, brand designer, motion & video producer, writer, data analyst and DevOps engineer**, hire whole squads in one click, and **sign in to Codex (ChatGPT), Claude Code (Claude plan or company SSO) and Gemini CLI (Google)** from the Agents page. See [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
 
 ### What's new in this build
 
@@ -144,7 +144,7 @@ Integration tests need a Chromium-based browser. On Windows they find Edge autom
 1. `pnpm install`, then `pnpm test` and `pnpm test:integration`. These exercise the engine on your machine with your Git and Edge.
 2. `pnpm dev`. Choose **Try sample ticket**, keep **Deliver to staging**, press **Assign**, answer the one question, and watch the browser check fail at the first revision and pass after the repair.
 3. `pnpm test:e2e` to drive the same flow through the real Electron shell.
-4. `pnpm package`, install `release\0.1.0\Specwing-0.1.0-win-x64-setup.exe` on a clean Windows profile and repeat step 2 from the Start menu. Then run the portable exe from a folder whose path contains spaces.
+4. `pnpm package`, install `release\0.2.0\Specwing-0.2.0-win-x64-setup.exe` on a clean Windows profile and repeat step 2 from the Start menu. Then run the portable exe from a folder whose path contains spaces.
 5. Record the results in `docs/BUILD-REPORT.md`.
 
 ### Architecture

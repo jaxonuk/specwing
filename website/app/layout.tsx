@@ -12,7 +12,7 @@ const inter = Inter({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE.name} — ${SITE.tagline.replace(/\.$/, '')}`, template: `%s · ${SITE.name}` },
+  title: { default: `Specwing Studio — ${SITE.tagline.replace(/\.$/, '')}`, template: `%s · ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
   keywords: SITE.keywords,
@@ -26,15 +26,15 @@ export const metadata: Metadata = {
     type: 'website',
     siteName: SITE.name,
     url: '/',
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: 'Assign the ticket. Get back a tested change, with proof attached.',
+    title: `Specwing Studio — ${SITE.tagline}`,
+    description: 'Tell one manager what you need. Your AI team does the work, on your own computer.',
     images: [{ url: '/assets/og.jpg', width: 1200, height: 630, alt: 'Specwing' }],
     locale: 'en_US'
   },
   twitter: {
     card: 'summary_large_image',
-    title: `${SITE.name} — ${SITE.tagline}`,
-    description: 'Assign the ticket. Get back a tested change, with proof attached.',
+    title: `Specwing Studio — ${SITE.tagline}`,
+    description: 'Tell one manager what you need. Your AI team does the work, on your own computer.',
     images: ['/assets/og.jpg']
   },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-video-preview': -1, 'max-snippet': -1 } },

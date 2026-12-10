@@ -5,6 +5,8 @@ import type {
   Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile, AccountStatus,
 } from '../core/types.ts';
 export { PERMISSIONS, ACCESS_PRESETS } from '../core/types.ts';
+import type { OfficeMessage, OfficeState, StudioCatalog, WorkspaceProfile } from './office.ts';
+export type { OfficeMessage, OfficeState, StudioCatalog, WorkspaceProfile };
 
 export type { AssignInput, DeliveryTargetKind, Project, ProviderConnection, Task, TaskEvent, Worker, Decision, RoleId, Skill, McpServer, AgentLoadout, AgentJob, AgentActivity, AgentProfile, AccountStatus };
 
@@ -73,6 +75,7 @@ export interface Snapshot {
   connections: ProviderConnection[];
   jobs: AgentJob[];
   activity: AgentActivity[];
+  office: OfficeState;
   loadouts: Record<string, AgentLoadout>;
   profiles: Record<string, AgentProfile>;
   defaultConnection: string | null;
@@ -119,7 +122,14 @@ export interface Dashboard {
   feed: { at: string; kind: string; text: string; ref: string; title: string | null; job: boolean }[];
 }
 
+export type OfficeTab = 'office' | 'tasks' | 'pulse' | 'chat';
+
 export interface UiState {
+  tab?: OfficeTab;
+  needsCollapsed?: boolean;
+  theme?: 'dark' | 'light';
+  memberId?: string | null;
+  memberTab?: 'profile' | 'access' | 'messages' | 'memory' | 'work';
   projectId: string | null;
   taskId: string | null;
   view: 'inbox' | 'task' | 'team' | 'playbook' | 'pilot' | 'studio' | 'skills' | 'settings' | 'dashboard' | 'repo';
@@ -239,6 +249,15 @@ export interface SpecwingApi {
   exportJobPatch(id: string): Promise<string | null>;
   setProfile(workerId: string, profile: Partial<AgentProfile>): Promise<AgentProfile>;
   dashboard(): Promise<Dashboard>;
+  // the office
+  officeSend(input: { text: string; projectId?: string | null }): Promise<OfficeMessage[]>;
+  officeAnswer(input: { messageId: string; answer: string }): Promise<OfficeMessage[]>;
+  officeClear(): Promise<void>;
+  setWorkspace(profile: Partial<WorkspaceProfile>): Promise<WorkspaceProfile>;
+  createWorkspace(name: string): Promise<Project>;
+  setMemory(workerId: string, notes: string[]): Promise<string[]>;
+  setCatalog(catalog: StudioCatalog): Promise<StudioCatalog>;
+  markReviewed(ids: string[]): Promise<void>;
   stopShell(termId: string): Promise<void>;
   openSystemTerminal(scope: WorkspaceScope): Promise<boolean>;
   openFolder(scope: WorkspaceScope): Promise<boolean>;

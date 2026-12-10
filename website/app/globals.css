@@ -451,3 +451,60 @@ main>.faq{padding-top:120px}
   .split .w{opacity:1;transform:none;filter:none}
   .ticket{opacity:1;transform:none}
 }
+
+/* ---------------- Specwing Studio: hero hand-off card */
+.handoff{width:min(400px,94%);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.hf__you{align-self:flex-end;max-width:92%;background:var(--cobalt);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 12px;font-size:13.5px;line-height:1.5}
+.hf__you p{margin:0;min-height:3em}
+.hf__you .caret{background:#fff}
+.hf__wing{display:flex;gap:9px;opacity:0;transform:translateY(6px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.hf__wing.is-on{opacity:1;transform:none}
+.hf__av{width:24px;height:24px;border-radius:50%;background:var(--cobalt);display:grid;place-items:center;flex:none}
+.hf__wing b{font-size:12.5px}
+.hf__wing p{margin:2px 0 0;font-size:13px;line-height:1.5;color:var(--text2)}
+.hf__list{list-style:none;margin:0;padding:0 0 0 33px;display:flex;flex-direction:column;gap:6px}
+.hf__list li{display:flex;align-items:center;gap:7px;font-size:12.5px;border:1px dashed var(--border);border-radius:9px;padding:6px 9px;opacity:0;transform:translateX(-10px);transition:opacity .45s var(--ease),transform .45s var(--ease),border-color .4s}
+.hf__list li.is-on{opacity:1;transform:none}
+.hf__list .env{fill:none;stroke:var(--c);stroke-width:1.6;flex:none}
+.hf__list li.is-on .env{animation:envIn .6s var(--ease)}
+@keyframes envIn{from{transform:translate(-18px,-14px) rotate(-14deg) scale(1.3);opacity:0}}
+.hf__role{color:var(--text3)}
+.hf__job{color:var(--text2);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hf__list em{font-style:normal;font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(76,111,255,.16);color:var(--cobalt-soft)}
+.hf__list li.is-done{border-style:solid;border-color:rgba(76,195,138,.35)}
+.hf__list li.is-done em{background:rgba(76,195,138,.15);color:var(--pass)}
+
+/* how it works */
+.how{padding-top:120px}
+.steps{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:none}
+.steps li{position:relative;padding:22px 20px 20px;border:1px solid var(--line);border-radius:16px;background:rgba(21,24,29,.6)}
+.steps li:not(:last-child)::after{content:"";position:absolute;top:36px;right:-13px;width:10px;height:10px;border-top:2px solid var(--border);border-right:2px solid var(--border);transform:rotate(45deg)}
+.steps__n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:rgba(76,111,255,.16);color:var(--cobalt-soft);font-weight:650;font-size:14px}
+.steps h3{margin:16px 0 6px;font-size:18px;letter-spacing:-.01em}
+.steps p{margin:0;color:var(--text2);font-size:15px;line-height:1.55}
+.shot--wide{margin-top:28px}
+.how .rooms{margin-top:20px}
+
+/* customize */
+.customize{padding-top:120px}
+.cases{margin-top:28px;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.case{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(21,24,29,.6)}
+.case:last-child{border-style:dashed;border-color:rgba(232,173,89,.5)}
+.case b{font-size:15px}
+.case span{font-size:13px;color:var(--text3);line-height:1.5}
+.customize__grid{margin-top:32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:36px;align-items:center}
+.customize .points li{grid-template-columns:1fr}
+
+/* footer partner badge */
+.footer__partner{display:inline-flex;flex-direction:column;gap:6px;margin-top:14px;color:var(--text3);font-size:12px}
+.footer__partner img{height:auto!important;width:116px;border-radius:6px;display:block}
+.footer__partner:hover{color:var(--cloud)}
+
+@media (max-width:1000px){
+  .steps{grid-template-columns:1fr 1fr}
+  .steps li::after{display:none}
+  .cases{grid-template-columns:1fr 1fr}
+  .customize__grid{grid-template-columns:1fr}
+}
+@media (max-width:560px){.steps,.cases{grid-template-columns:1fr}}
+.footer__brand{display:flex;flex-direction:column;align-items:flex-start}
