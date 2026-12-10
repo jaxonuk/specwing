@@ -21,10 +21,11 @@ import { HireWizard } from './office/HireWizard';
 import { JobDrawer } from './office/JobDrawer';
 import { Setup } from './office/Setup';
 import './office/office.css';
+import './office/studio.css';
 
 const DEFAULT_UI: UiState = {
   projectId: null, taskId: null, view: 'studio', sidebarWidth: 248, inspectorWidth: 440, evidenceTab: 'record', inspectorTab: 'diff', drawerOpen: false, trayExplained: false,
-  terminalOpen: false, terminalHeight: 260, showSplash: true, density: 'comfortable', tab: 'office', needsCollapsed: false, theme: 'dark', memberId: null, memberTab: 'profile',
+  terminalOpen: false, terminalHeight: 260, showSplash: true, density: 'comfortable', tab: 'office', needsCollapsed: false, theme: 'light', memberId: null, memberTab: 'profile',
 };
 
 const TABS: [OfficeTab, string, string][] = [['office', 'Studio', 'studio'], ['tasks', 'Tasks', 'layout'], ['pulse', 'Pulse', 'chart'], ['chat', 'Chat', 'comment']];
@@ -78,6 +79,13 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const saved: Partial<UiState> = await api.loadUiState().catch(() => ({}));
+      // 0.2 introduced the lavender daylight look: show it once, then respect the owner's own choice.
+      try {
+        if (!localStorage.getItem('sw-look-0.2')) {
+          localStorage.setItem('sw-look-0.2', '1');
+          if (saved.theme === 'dark') { saved.theme = 'light'; void api.saveUiState({ theme: 'light' }); }
+        }
+      } catch { /* storage unavailable: keep the saved theme */ }
       setUiRaw((u) => ({ ...u, ...saved }));
       uiLoaded.current = true;
       const s = await api.snapshot().then(withCatalog).catch((e) => { setFatal(cleanError(e)); return null; });
@@ -94,7 +102,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = ui.theme ?? 'dark';
+    document.documentElement.dataset.theme = ui.theme ?? 'light';
   }, [ui.theme]);
 
   // Live updates: events and jobs refresh the snapshot; log chunks feed the terminals and work logs.
@@ -262,6 +270,7 @@ export function App() {
 
   const tab = ui.tab ?? 'office';
   const needs = needsItems(snap);
+  const urgent = needs.filter((n) => n.kind !== 'review').length;
   const manager = snap.workers.find((w) => w.id === snap.office.managerId);
   const busyCount = new Set(snap.activity.filter((a) => a.state !== 'waiting').map((a) => a.workerId)).size;
   const selectedTask = snap.tasks.find((t) => t.id === ui.taskId) ?? null;
@@ -284,11 +293,15 @@ export function App() {
         </nav>
         <span className="grow" />
         <button className="bar-search" onClick={() => setPaletteOpen(true)}><Icon name="search" size={14} /> <span>Find anything</span> <kbd>Ctrl K</kbd></button>
-        <button className="btn btn-sm btn-primary" onClick={() => setHire({})}><Icon name="plus" size={13} /> Hire</button>
+        {tab !== 'office' || page ? <button className="bar-pill" onClick={() => setHire({})}><Icon name="plus" size={13} /> Hire</button> : null}
         <button className="bar-btn" title={ui.theme === 'light' ? 'Dark theme' : 'Light theme'} onClick={() => setUi({ theme: ui.theme === 'light' ? 'dark' : 'light' })}><Icon name={ui.theme === 'light' ? 'eye' : 'sparkle'} size={15} /></button>
         <button className={`bar-btn ${ui.terminalOpen ? 'on' : ''}`} title="Terminal" onClick={() => runCommand('toggle-terminal')}><Icon name="terminal" size={15} /></button>
         <button className={`bar-btn ${page === 'customize' ? 'on' : ''}`} title="Customize studio" onClick={() => setPage(page === 'customize' ? null : 'customize')}><Icon name="palette" size={15} /></button>
         <button className={`bar-btn ${page === 'settings' || page === 'skills' ? 'on' : ''}`} title="Settings" onClick={() => setPage(page === 'settings' ? null : 'settings')}><Icon name="gear" size={15} /></button>
+        <button className={`bar-needs ${urgent ? 'hot' : ''}`} title={ui.needsCollapsed ? 'Show the Needs you board' : 'Hide the Needs you board'}
+          onClick={() => { if (page) setPage(null); setUi({ needsCollapsed: page ? false : !ui.needsCollapsed }); }}>
+          <i /> Needs you <b>{needs.length}</b>
+        </button>
       </header>
 
       <main className="stage">
@@ -331,8 +344,8 @@ export function App() {
             </div>
           </div>
         ) : tab === 'office' ? (
-          <OfficeView snap={snap} theme={ui.theme ?? 'dark'} selected={ui.memberId ?? null} onSelect={selectMember} onHire={(dept) => setHire({ dept })} lastLine={lastLine} tick={termTick}>
-            <OfficeDock snap={snap} projectId={projectId} setProjectId={(id) => setUi({ projectId: id })} onOpenChat={() => go('chat')} onOpenJob={openJob} onError={setError} />
+          <OfficeView snap={snap} theme={ui.theme ?? 'light'} selected={ui.memberId ?? null} onSelect={selectMember} onHire={(dept) => setHire({ dept })} lastLine={lastLine} tick={termTick}>
+            <OfficeDock snap={snap} onHire={() => setHire({})} projectId={projectId} setProjectId={(id) => setUi({ projectId: id })} onOpenChat={() => go('chat')} onOpenJob={openJob} onError={setError} />
           </OfficeView>
         ) : tab === 'tasks' ? (
           <TasksBoard snap={snap} onOpenJob={openJob} onOpenTask={openTask} />

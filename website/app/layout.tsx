@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false, email: false, address: false }
 };
 
-export const viewport: Viewport = { themeColor: '#0D0F13', colorScheme: 'dark' };
+export const viewport: Viewport = { themeColor: '#F4F3FB', colorScheme: 'light' };
 
 const org = {
   '@context': 'https://schema.org',

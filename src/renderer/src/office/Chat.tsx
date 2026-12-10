@@ -135,7 +135,7 @@ export function ChatView(props: { snap: Snapshot; projectId: string | null; setP
 }
 
 /** The compact conversation that floats on the studio floor. */
-export function OfficeDock(props: { snap: Snapshot; projectId: string | null; setProjectId: (id: string) => void; onOpenChat: () => void; onOpenJob: (j: AgentJob) => void; onError: (m: string) => void }) {
+export function OfficeDock(props: { snap: Snapshot; onHire?: () => void; projectId: string | null; setProjectId: (id: string) => void; onOpenChat: () => void; onOpenJob: (j: AgentJob) => void; onError: (m: string) => void }) {
   const { snap } = props;
   const last = snap.office.thread.filter((m) => m.from === 'manager').slice(-1);
   const answer = (m: OfficeMessage, c: string) => void api.officeAnswer({ messageId: m.id, answer: c }).catch((e) => props.onError(cleanError(e)));
@@ -147,7 +147,10 @@ export function OfficeDock(props: { snap: Snapshot; projectId: string | null; se
           <button className="link-btn" onClick={props.onOpenChat}>Whole conversation</button>
         </div>
       )}
-      <Composer snap={snap} projectId={props.projectId} setProjectId={props.setProjectId} onError={props.onError} compact />
+      <div className="ofc-dock-row">
+        <Composer snap={snap} projectId={props.projectId} setProjectId={props.setProjectId} onError={props.onError} compact />
+        {props.onHire && <button className="btn ofc-hire" onClick={props.onHire}><Icon name="plus" size={14} /> Hire</button>}
+      </div>
     </div>
   );
 }

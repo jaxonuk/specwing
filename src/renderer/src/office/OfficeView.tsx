@@ -4,17 +4,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AgentActivity, Snapshot, Worker } from '../../../shared/api';
 import { DEPARTMENTS, ROLE_BY_ID, type DepartmentId } from '../../../shared/roles';
-import { ROLE_COLOR, WING_PATH, Icon } from '../ui';
+import { ROLE_COLOR, Icon } from '../ui';
 import { defaultProfile } from '../views/pixel';
 import { Avatar, type Pose } from './Avatar';
-import { IsoBox, IsoTile, OnFloor, OnLeftWall, OnRightWall, iso, pts } from './iso';
+import { IsoBox, IsoTile, OnFloor, iso, pts } from './iso';
 
 export const deptColor = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.color ?? '#94a3b8';
 
 const PALETTE = {
-  dark: { floorA: '#1c222d', floorB: '#1f2632', wallL: '#252d3a', wallR: '#2b3444', trim: '#151a22', desk: '#3c4658', deskTop: '#4a566c', window: '#0f1a33', sky: '#1b2a4d', glass: 'rgba(140,170,255,0.10)', glassLine: 'rgba(160,185,255,0.55)', plate: '#e8ad59', plateText: '#1b1f26', label: '#c9d1dd' },
-  light: { floorA: '#e8ebf1', floorB: '#e1e5ec', wallL: '#f4f6f9', wallR: '#e6eaf0', trim: '#cfd5df', desk: '#c79f76', deskTop: '#d9b58d', window: '#bfdcff', sky: '#dcecff', glass: 'rgba(76,111,255,0.07)', glassLine: 'rgba(76,111,255,0.45)', plate: '#2c3646', plateText: '#f4f6fa', label: '#3a4354' },
+  dark: { floor: '#252a3a', grid: 'rgba(255,255,255,0.05)', sideL: '#1c2030', sideR: '#161a27', shadow: 'rgba(0,0,0,0.55)', monitor: '#3a4054', glass: 'rgba(160,170,255,0.10)', glassLine: 'rgba(170,180,255,0.55)', plate: '#f4f3fb', plateText: '#1d1b33', tint: 0.18, base: '#2b3043' },
+  light: { floor: '#e9e7f6', grid: 'rgba(110,100,190,0.10)', sideL: '#d8d5ee', sideR: '#c9c5e5', shadow: 'rgba(80,70,150,0.22)', monitor: '#3a3f52', glass: 'rgba(124,116,230,0.08)', glassLine: 'rgba(124,116,230,0.45)', plate: '#1d1b33', plateText: '#ffffff', tint: 0.55, base: '#ffffff' },
 };
+/** Mix a hex colour towards a base colour (white in daylight, slate at night). */
+export function tint(hex: string, t: number, base = '#ffffff') {
+  const p = (h: string) => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const [a, b] = [p(hex), p(base)];
+  return `#${a.map((v, i) => Math.round(v + (b[i]! - v) * t).toString(16).padStart(2, '0')).join('')}`;
+}
+const SLAB = 16;
 
 const SLOTS: [number, number][] = [[1, 1], [10, 1], [1, 10.5], [19, 1], [19, 10.5], [1, 20], [10, 20], [19, 20]];
 const POD_W = 6.6;
@@ -41,6 +48,15 @@ export function OfficeView(props: {
   const manager = snap.workers.find((w) => w.id === snap.office.managerId) ?? null;
   const act = useMemo(() => new Map(snap.activity.map((a) => [a.workerId, a])), [snap.activity]);
   const profile = (w: Worker) => snap.profiles[w.id] ?? defaultProfile(w.id);
+  // How many things each member has waiting on the owner: a question, or finished work to look at.
+  const forYou = useMemo(() => {
+    const m = new Map<string, number>();
+    const bump = (id: string) => m.set(id, (m.get(id) ?? 0) + 1);
+    const reviewed = new Set(snap.office.reviewed);
+    for (const a of snap.activity) if (a.state === 'waiting') bump(a.workerId);
+    for (const j of snap.jobs) if (!reviewed.has(j.id) && (j.status === 'done' || j.status === 'failed')) bump(j.workerId);
+    return m;
+  }, [snap.activity, snap.jobs, snap.office.reviewed]);
 
   // ---------------------------------------------------------------- layout
   const pods = useMemo(() => {
@@ -99,7 +115,7 @@ export function OfficeView(props: {
   const bounds = useMemo(() => {
     const [lx] = iso(0, F);
     const [rx] = iso(F, 0);
-    const [, ty] = iso(0, 0, 130);
+    const [, ty] = iso(0, 0, 210);
     const [, by] = iso(F, F);
     return { x: lx - 30, y: ty - 10, w: rx - lx + 60, h: (by - ty + 50) * 1.22 };
   }, [F]);
@@ -149,7 +165,6 @@ export function OfficeView(props: {
   };
 
   // ---------------------------------------------------------------- drawing
-  const now = new Date();
   const items: { key: number; node: ReactNode }[] = [];
 
   for (const pod of pods) {
@@ -160,7 +175,7 @@ export function OfficeView(props: {
       const pose = poseOf(w, a);
       const lit = pose === 'working';
       const [sx, sy] = seat(dx, dy);
-      const step = lit ? (props.lastLine(w.id) || a?.step || '') : '';
+      const mine = forYou.get(w.id) ?? 0;
       items.push({
         key: dx + dy + 1.5,
         node: (
@@ -168,22 +183,17 @@ export function OfficeView(props: {
             <title>{`${w.name} · ${snap.profiles[w.id]?.title || ROLE_BY_ID[w.role]?.title}${a ? ` · ${a.title}` : ' · free'}`}</title>
             {lit && <polygon className="desk-glow" points={pts([[dx - 0.3, dy - 0.2, 0], [dx + DESK_W + 0.3, dy - 0.2, 0], [dx + DESK_W + 0.5, dy + DESK_D + 1.3, 0], [dx - 0.1, dy + DESK_D + 1.3, 0]])} fill={color} />}
             {props.selected === w.id && <ellipse cx={sx} cy={sy} rx={26} ry={12} fill="none" stroke="var(--cobalt-2)" strokeWidth={2} strokeDasharray="5 4" />}
-            <IsoBox x={dx} y={dy} w={DESK_W} d={DESK_D} h={20} color={C.desk} topColor={C.deskTop} />
-            <IsoBox x={dx + 0.55} y={dy + 0.12} z={20} w={0.75} d={0.12} h={17} color="#20252e" />
-            <polygon className="screen" points={pts([[dx + 0.6, dy + 0.24, 22], [dx + 1.25, dy + 0.24, 22], [dx + 1.25, dy + 0.24, 35], [dx + 0.6, dy + 0.24, 35]])} fill={lit ? color : pose === 'waiting' ? '#e8ad59' : '#2f3746'} />
-            <IsoBox x={dx + 1.45} y={dy + 0.5} z={20} w={0.22} d={0.22} h={7} color={lit ? '#f4f6fa' : '#8b95a5'} />
+            <IsoBox x={dx} y={dy} w={DESK_W} d={DESK_D} h={20} color={tint(color, C.tint * 0.55, C.base)} topColor={tint(color, C.tint, C.base)} stroke="rgba(40,30,90,0.10)" />
+            <IsoBox x={dx + 0.55} y={dy + 0.12} z={20} w={0.75} d={0.12} h={17} color={C.monitor} />
+            <polygon className="screen" points={pts([[dx + 0.6, dy + 0.24, 22], [dx + 1.25, dy + 0.24, 22], [dx + 1.25, dy + 0.24, 35], [dx + 0.6, dy + 0.24, 35]])} fill={lit ? tint(color, 0.25) : pose === 'waiting' ? '#f3b85c' : '#525a72'} />
+            <IsoBox x={dx + 1.45} y={dy + 0.5} z={20} w={0.22} d={0.22} h={7} color={tint(color, 0.2)} />
             <g transform={`translate(${sx},${sy})`}><Avatar profile={profile(w)} shirt={ROLE_COLOR[w.role] ?? '#888'} pose={pose} /></g>
             <g transform={`translate(${sx},${sy + 18})`} className="nametag">
-              <rect x={-38} y={-9} width={76} height={17} rx={8.5} />
-              <circle cx={-28} cy={-0.5} r={3} className={`nt-dot nt-${pose}`} />
-              <text x={4} y={3.5} textAnchor="middle">{w.name.length > 10 ? `${w.name.slice(0, 9)}…` : w.name}</text>
+              <rect x={-44} y={-9} width={88} height={18} rx={9} />
+              <circle cx={-34} cy={0} r={3.2} className={`nt-dot nt-${pose}`} style={pose === 'idle' ? { fill: color } : undefined} />
+              <text x={4} y={4} textAnchor="middle">{w.name.length > 10 ? `${w.name.slice(0, 9)}…` : w.name}</text>
+              {mine > 0 && <g transform="translate(44,-9)"><circle r={7.5} className="nt-badge" /><text y={3.2} textAnchor="middle" className="nt-badge-n">{mine}</text></g>}
             </g>
-            {lit && step && (
-              <g transform={`translate(${sx},${sy - 72})`} className="thought">
-                <rect x={-62} y={-11} width={124} height={19} rx={6} />
-                <text x={0} y={3}>{step.length > 22 ? `${step.slice(0, 21)}…` : step}</text>
-              </g>
-            )}
           </g>
         ),
       });
@@ -216,11 +226,12 @@ export function OfficeView(props: {
       <g key="office-back">
         <polygon points={pts([[o.x, o.y, 0], [o.x + o.s, o.y, 0], [o.x + o.s, o.y, 58], [o.x, o.y, 58]])} fill={C.glass} stroke={C.glassLine} strokeWidth={1} />
         <polygon points={pts([[o.x, o.y, 0], [o.x, o.y + o.s, 0], [o.x, o.y + o.s, 58], [o.x, o.y, 58]])} fill={C.glass} stroke={C.glassLine} strokeWidth={1} />
-        <OnRightWall x={o.x + 0.6} z={44}>
-          <g transform="translate(0,0)" opacity={0.9}>
-            <path d={WING_PATH} transform="scale(0.16)" fill="var(--cobalt)" />
-          </g>
-        </OnRightWall>
+        {/* a whiteboard on the back glass: one bar per member, taller while they work */}
+        <IsoBox x={o.x + 1.2} y={o.y + 0.08} z={14} w={3} d={0.06} h={34} color="#fbfbff" stroke="rgba(40,30,90,0.18)" />
+        {members.slice(0, 8).map((w, i) => {
+          const hgt = act.get(w.id) ? 20 : 8;
+          return <polygon key={w.id} points={pts([[o.x + 1.45 + i * 0.33, o.y + 0.07, 18], [o.x + 1.65 + i * 0.33, o.y + 0.07, 18], [o.x + 1.65 + i * 0.33, o.y + 0.07, 18 + hgt], [o.x + 1.45 + i * 0.33, o.y + 0.07, 18 + hgt]])} fill={ROLE_COLOR[w.role] ?? '#7c74e6'} opacity={0.85} />;
+        })}
         {/* a bookshelf against the left glass */}
         <IsoBox x={o.x + 0.1} y={o.y + 3.2} w={0.4} d={1.6} h={40} color="#59473a" />
         {[10, 22, 32].map((z, i) => <IsoBox key={z} x={o.x + 0.5} y={o.y + 3.35 + i * 0.35} z={z} w={0.05} d={0.3} h={7} color={['#e879a6', '#4C6FFF', '#e8ad59'][i]!} />)}
@@ -234,8 +245,8 @@ export function OfficeView(props: {
         <g key="manager" className={`desk mgr ${busyMgr ? 'lit' : ''} ${props.selected === manager.id ? 'sel' : ''}`} onClick={click(() => props.onSelect(manager.id))} role="button" aria-label={`${manager.name}, studio manager`}>
           <title>{`${manager.name} · Studio manager${busyMgr ? ' · thinking' : ''}`}</title>
           <g transform={`translate(${mgrSeat[0]},${mgrSeat[1]})`}><Avatar profile={profile(manager)} shirt="#4C6FFF" pose={mgrPose} facing="front" /></g>
-          <IsoBox x={o.x + 1.4} y={o.y + 2.1} w={2.6} d={1.0} h={21} color={C.desk} topColor={C.deskTop} />
-          <IsoBox x={o.x + 1.7} y={o.y + 2.35} z={21} w={0.9} d={0.55} h={1.5} color="#cfd5df" />
+          <IsoBox x={o.x + 1.4} y={o.y + 2.1} w={2.6} d={1.0} h={21} color={tint('#7c74e6', C.tint * 0.55, C.base)} topColor={tint('#7c74e6', C.tint + 0.15, C.base)} stroke="rgba(40,30,90,0.10)" />
+          <IsoBox x={o.x + 1.7} y={o.y + 2.35} z={21} w={0.9} d={0.55} h={1.5} color="#f4f3fb" />
           <IsoBox x={o.x + 3.2} y={o.y + 2.4} z={21} w={0.35} d={0.35} h={9} color="#2f7d55" topColor="#4cc38a" />
         </g>
       ),
@@ -249,7 +260,7 @@ export function OfficeView(props: {
         <polygon points={pts([[o.x + o.s, o.y, 0], [o.x + o.s, o.y + o.s, 0], [o.x + o.s, o.y + o.s, 58], [o.x + o.s, o.y, 58]])} fill={C.glass} stroke={C.glassLine} strokeWidth={1} />
         <polyline points={pts([[o.x, o.y + o.s, 58], [o.x + o.s, o.y + o.s, 58], [o.x + o.s, o.y, 58]])} fill="none" stroke={C.glassLine} strokeWidth={2.5} />
         <OnFloor x={o.x + 0.25} y={o.y + o.s + 0.55}>
-          <rect x={0} y={-12} width={170} height={20} rx={3} fill={C.plate} />
+          <rect x={0} y={-12} width={170} height={20} rx={6} fill={C.plate} />
           <text x={9} y={3} fontSize={11.5} fontWeight={650} fill={C.plateText}>{manager ? `${manager.name} · ${snap.profiles[manager.id]?.title || ROLE_BY_ID.manager?.title || 'Studio manager'}` : 'Studio manager'}</text>
         </OnFloor>
       </g>
@@ -264,61 +275,66 @@ export function OfficeView(props: {
 
   // ---------------------------------------------------------------- render
   const vb = `${view.x} ${view.y} ${view.w} ${view.h}`;
-  const hh = now.getHours() % 12;
-  const mm = now.getMinutes();
+  const grid: ReactNode[] = [];
+  for (let i = 1; i < F; i += 1) {
+    grid.push(<polyline key={`gx${i}`} points={pts([[i, 0, 0], [i, F, 0]])} stroke={C.grid} strokeWidth={1} fill="none" />);
+    grid.push(<polyline key={`gy${i}`} points={pts([[0, i, 0], [F, i, 0]])} stroke={C.grid} strokeWidth={1} fill="none" />);
+  }
+  const [bx, by] = iso(F, F);
+  const [lx] = iso(0, F);
+  const [rx] = iso(F, 0);
   return (
     <div className="ofc">
+      <header className="ofc-title">
+        <strong>{snap.office.workspace.name || 'Your studio'}</strong>
+        {snap.office.workspace.name && <span>Your studio</span>}
+      </header>
       <svg ref={svg} className="ofc-svg" viewBox={vb} preserveAspectRatio="xMidYMid meet" onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
         <defs>
           <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" /></filter>
+          <filter id="slab-shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="28" /></filter>
         </defs>
-        {/* walls */}
-        <polygon points={pts([[0, 0, 0], [0, F, 0], [0, F, 120], [0, 0, 120]])} fill={C.wallL} />
-        <polygon points={pts([[0, 0, 0], [F, 0, 0], [F, 0, 120], [0, 0, 120]])} fill={C.wallR} />
-        <polygon points={pts([[0, 0, 0], [0, F, 0], [0, F, 8], [0, 0, 8]])} fill={C.trim} />
-        <polygon points={pts([[0, 0, 0], [F, 0, 0], [F, 0, 8], [0, 0, 8]])} fill={C.trim} />
-        {[3, 7.5, 12, 16.5].filter((x) => x + 3 < F).map((x) => (
-          <g key={`wr${x}`}>
-            <polygon points={pts([[x, 0, 34], [x + 3, 0, 34], [x + 3, 0, 100], [x, 0, 100]])} fill={C.window} stroke={C.trim} strokeWidth={3} />
-            <polygon points={pts([[x + 1.5, 0, 34], [x + 1.5, 0, 100]])} stroke={C.trim} strokeWidth={2} />
-            <polygon className="sky" points={pts([[x + 0.2, 0, 70], [x + 2.8, 0, 70], [x + 2.8, 0, 98], [x + 0.2, 0, 98]])} fill={C.sky} opacity={0.6} />
-          </g>
-        ))}
-        {[8, 13].filter((y) => y + 3 < F).map((y) => (
-          <polygon key={`wl${y}`} points={pts([[0, y, 34], [0, y + 3, 34], [0, y + 3, 100], [0, y, 100]])} fill={C.window} stroke={C.trim} strokeWidth={3} />
-        ))}
-        {/* wall clock: schedules run on it */}
-        <OnLeftWall y={4.2} z={86}>
-          <circle cx={0} cy={0} r={17} fill="#f4f6fa" stroke={C.trim} strokeWidth={3} />
-          {Array.from({ length: 12 }, (_, i) => <line key={i} x1={0} y1={-13} x2={0} y2={-11} stroke="#2c3646" strokeWidth={1.4} transform={`rotate(${i * 30})`} />)}
-          <line x1={0} y1={0} x2={0} y2={-8} stroke="#1b1f26" strokeWidth={2.2} strokeLinecap="round" transform={`rotate(${hh * 30 + mm / 2})`} />
-          <line x1={0} y1={0} x2={0} y2={-12} stroke="#1b1f26" strokeWidth={1.5} strokeLinecap="round" transform={`rotate(${mm * 6})`} />
-          <circle r={1.8} fill="var(--cobalt)" />
-        </OnLeftWall>
-        <OnRightWall x={0.8} z={92}>
-          <text x={0} y={0} fontSize={15} fontWeight={700} fill={C.label} opacity={0.85}>{snap.office.workspace.name || 'Your studio'}</text>
-        </OnRightWall>
-        {/* floor */}
-        {Array.from({ length: Math.ceil(F / 2) }, (_, i) => Array.from({ length: Math.ceil(F / 2) }, (_, j) => (
-          <IsoTile key={`f${i}-${j}`} x={i * 2} y={j * 2} w={Math.min(2, F - i * 2)} d={Math.min(2, F - j * 2)} fill={(i + j) % 2 ? C.floorA : C.floorB} />
-        )))}
-        {/* department carpets and plates */}
-        {pods.map((p) => (
-          <g key={`carpet-${p.dept}-${p.x}-${p.y}`}>
-            <IsoTile x={p.x} y={p.y} w={POD_W} d={p.d} fill={deptColor(p.dept)} className="carpet" />
-            <IsoTile x={p.x} y={p.y} w={POD_W} d={p.d} fill="none" stroke={deptColor(p.dept)} className="carpet-edge" />
-            <OnFloor x={p.x + 0.25} y={p.y + p.d + 0.62}>
-              <rect x={0} y={-12} width={Math.max(96, p.label.length * 7.6 + 40)} height={20} rx={3} fill={C.plate} />
-              <rect x={7} y={-6} width={8} height={8} rx={2} fill={deptColor(p.dept)} />
-              <text x={22} y={3} fontSize={11.5} fontWeight={650} fill={C.plateText}>{p.label} · {p.members.length}</text>
-            </OnFloor>
-          </g>
-        ))}
-        <IsoTile x={o.x} y={o.y} w={o.s} d={o.s} fill="var(--cobalt)" className="carpet carpet-mgr" />
+        {/* a floating floor slab with a soft shadow beneath */}
+        <ellipse cx={(lx + rx) / 2} cy={by - (by - iso(0, 0)[1]) * 0.35} rx={(rx - lx) * 0.5} ry={(by - iso(0, 0)[1]) * 0.42} fill={C.shadow} filter="url(#slab-shadow)" />
+        <polygon points={pts([[0, F, 0], [F, F, 0], [F, F, -SLAB], [0, F, -SLAB]])} fill={C.sideL} />
+        <polygon points={pts([[F, 0, 0], [F, F, 0], [F, F, -SLAB], [F, 0, -SLAB]])} fill={C.sideR} />
+        <IsoTile x={0} y={0} w={F} d={F} fill={C.floor} />
+        {grid}
+        <polyline points={pts([[0, F, 0], [F, F, 0], [F, 0, 0]])} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.2} />
+        {/* department platforms and floor plates */}
+        {pods.map((p) => {
+          const c = deptColor(p.dept);
+          return (
+            <g key={`carpet-${p.dept}-${p.x}-${p.y}`}>
+              <IsoBox x={p.x} y={p.y} w={POD_W} d={p.d} h={5} color={tint(c, C.tint * 0.7, C.base)} topColor={tint(c, C.tint + 0.12, C.base)} stroke="rgba(40,30,90,0.08)" />
+              <OnFloor x={p.x + 0.35} y={p.y + p.d - 0.55} z={5}>
+                <rect x={0} y={-10} width={Math.max(80, p.label.length * 6.6 + 30)} height={17} rx={4} fill={tint(c, 0.82)} stroke={tint(c, 0.4)} strokeWidth={0.8} />
+                <rect x={7} y={-5} width={7} height={7} rx={2} fill={c} />
+                <text x={20} y={2.6} fontSize={9.5} fontWeight={700} letterSpacing={0.8} fill="#3a3753">{p.label.toUpperCase()}</text>
+              </OnFloor>
+            </g>
+          );
+        })}
+        <IsoBox x={o.x} y={o.y} w={o.s} d={o.s} h={3} color={tint('#7c74e6', C.tint + 0.1, C.base)} topColor={tint('#7c74e6', C.tint + 0.25, C.base)} stroke="rgba(40,30,90,0.08)" />
         {items.map((it) => it.node)}
         {envelopes.map((e) => (
           <Envelope key={e.id} from={[mgrSeat[0], mgrSeat[1] - 50]} to={e.to} color={e.color} onDone={() => setEnvelopes((l) => l.filter((x) => x.id !== e.id))} />
         ))}
+        {/* a status card floating over each department */}
+        {pods.map((p) => {
+          const [tx, ty] = iso(p.x, p.y);
+          const lead = p.members.find((w) => act.get(w.id) && act.get(w.id)!.state !== 'waiting') ?? p.members.find((w) => act.get(w.id)) ?? p.members[0];
+          const count = p.members.reduce((n, w) => n + (forYou.get(w.id) ?? 0), 0);
+          return (
+            <foreignObject key={`card-${p.dept}-${p.x}-${p.y}`} x={tx - 160} y={ty - 158} width={320} height={146} style={{ overflow: 'visible' }}>
+              <div className="pod-anchor"><PodCard label={p.label} color={deptColor(p.dept)} size={p.members.length} forYou={count} lead={lead}
+                pose={lead ? poseOf(lead, act.get(lead.id)) : 'idle'} activity={lead ? act.get(lead.id) : undefined}
+                title={lead ? snap.profiles[lead.id]?.title || ROLE_BY_ID[lead.role]?.title || '' : ''}
+                line={lead && act.get(lead.id) ? props.lastLine(lead.id) || act.get(lead.id)!.title : ''}
+                onOpen={() => lead && props.onSelect(lead.id)} /></div>
+            </foreignObject>
+          );
+        })}
       </svg>
       {!members.length && (
         <div className="ofc-empty">
@@ -332,6 +348,35 @@ export function OfficeView(props: {
         <button className="icon-btn" title="Fit the office" onClick={() => setView(bounds)}><Icon name="maximize" size={14} /></button>
       </div>
       {props.children}
+    </div>
+  );
+}
+
+/** The floating card over a department: who leads it right now, what they are doing, and what waits on you. */
+function PodCard(props: {
+  label: string; color: string; size: number; forYou: number; lead: Worker | undefined; pose: Pose; activity: AgentActivity | undefined; title: string; line: string; onOpen: () => void;
+}) {
+  const { lead, pose } = props;
+  const state = pose === 'working' ? 'Working' : pose === 'waiting' ? 'Needs you' : pose === 'paused' ? 'Paused' : 'Free';
+  return (
+    <div className={`pod-card pod-${pose}`} style={{ ['--dept' as string]: props.color }} onPointerDown={(e) => e.stopPropagation()} onClick={props.onOpen} role="button" tabIndex={-1}>
+      <div className="pod-card-top">
+        <span className="pod-chip"><i />{props.label}</span>
+        <span className="pod-size">{props.size}</span>
+        {props.forYou > 0 && <span className="pod-for">{props.forYou} for you</span>}
+      </div>
+      {lead ? (
+        <div className="pod-card-body">
+          <div className="pod-who">
+            <span className="av-dot" style={{ ['--role' as string]: ROLE_COLOR[lead.role] ?? props.color }}>{lead.name.slice(0, 1)}</span>
+            <strong>{lead.name}</strong>
+            <span className={`pod-state ps-${pose}`}>{pose === 'working' && <b />}{state}</span>
+          </div>
+          <em>{props.title}</em>
+          <p>{props.line || (pose === 'paused' ? 'Paused for now' : 'Free for the next thing')}</p>
+          <div className={`pod-bar ${pose === 'working' ? 'on' : ''}`}><i /></div>
+        </div>
+      ) : <div className="pod-card-body"><p>No one here yet</p></div>}
     </div>
   );
 }

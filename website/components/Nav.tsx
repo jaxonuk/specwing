@@ -38,7 +38,7 @@ export default function Nav() {
     <header className={`nav${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`}>
       <nav className="wrap nav__row" aria-label="Main">
         <Link href="/" className="nav__logo" aria-label="Specwing home">
-          <img src="/assets/lockup.svg" alt="Specwing" width={147} height={24} />
+          <img src="/assets/lockup-ink.svg" alt="Specwing" width={147} height={24} />
         </Link>
         <div className="nav__links" id="nav-links">
           {NAV.map((n) => (

@@ -6,7 +6,7 @@ export default function Footer() {
     <footer className="footer wrap">
       <div className="footer__row">
         <div className="footer__brand">
-          <img src="/assets/lockup.svg" alt="Specwing" width={160} height={26} />
+          <img src="/assets/lockup-ink.svg" alt="Specwing" width={160} height={26} />
           <p className="fine">{SITE.tagline}</p>
           <p className="footer__badge"><span className="dot" />v{VERSION} beta · free while in beta</p>
           <a className="footer__partner" href="https://www.nvidia.com/en-us/startups/" target="_blank" rel="noopener noreferrer">

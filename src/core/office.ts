@@ -32,7 +32,7 @@ export function managerPrompt(input: {
       '{"reply": "short reply to the owner, in the owner\'s language", "assignments": [{"workerId": "<id from the team list>", "title": "short title", "brief": "self-contained instructions: goal, inputs, expected output and where to save it"}], "ask": null}',
       'Rules: use only ids from the team list; prefer free members; give each member at most one assignment; keep briefs self-contained (members do not see this conversation).',
       'Chit-chat or questions you can answer from the conversation need no assignments.',
-      'If the request is unclear in a way that would waste work, make no assignments and set "ask" to {"question": "…", "choices": ["…", "…"]} with 2–4 short choices.',
+      'If the request is unclear in a way that would waste work, make no assignments and set "ask" to {"question": "…", "choices": ["…", "…"]} with 2–4 short choices, the one you recommend first.',
       'If nobody on the team fits, say which role to hire and make no assignment.',
     ].join('\n'),
   ].filter(Boolean).join('\n\n');
