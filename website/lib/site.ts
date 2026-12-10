@@ -8,24 +8,25 @@ export const SITE_URL = (
 
 export const SITE = {
   name: 'Specwing',
-  tagline: 'From ticket to tested pull request.',
+  tagline: 'Your AI team, in one studio.',
   description:
-    'Specwing is a Windows desktop app that turns a ticket into a tested change. Agents write acceptance criteria, work in an isolated Git worktree, run your real checks, repair what fails and hand back proof.',
+    'Specwing Studio is a desktop app that gives you an office of AI agents. Tell the manager what you need; it hands each piece to the right teammate and brings back only what needs your decision. Code changes come with proof.',
   keywords: [
-    'AI coding agents', 'Claude Code', 'Codex', 'acceptance criteria', 'automated pull requests',
+    'AI agent team', 'multi-agent workspace', 'AI coding agents', 'Claude Code', 'Codex', 'acceptance criteria', 'automated pull requests',
     'browser testing', 'Git worktree', 'AI developer tools', 'agent orchestration', 'Windows desktop app'
   ]
 };
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const REPO = 'https://github.com/jaxonuk/specwing';
 // Builds are committed to release/<version>/ on main and served through GitHub's raw links.
 const R = `${REPO}/raw/refs/heads/main/release/${VERSION}`;
 export const DOWNLOADS = {
   installer: `${R}/Specwing-${VERSION}-win-x64-setup.exe`,
   portable: `${R}/Specwing-${VERSION}-win-x64-portable.exe`,
-  installerSha: 'd9543287d7d5c0d3105593dd9ad1a46184347482ef2149a3070ce75666295326',
-  portableSha: 'a671894beda3de462222f073906550a18aaff8bfcf7b026b82ca55934f7465e0'
+  // Copy from release/<version>/release-manifest.json after "pnpm package".
+  installerSha: '',
+  portableSha: ''
 };
 
 // Used on the Terms and Privacy pages. Replace before launch.

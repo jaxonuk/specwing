@@ -20,7 +20,7 @@ export function TeamBuilder(props: { snap: Snapshot; onHired: (n: number) => voi
     for (const w of snap.workers) if (!w.archived) m.set(w.role, (m.get(w.role) ?? 0) + 1);
     return m;
   }, [snap.workers]);
-  const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+  const total = Object.values(counts).reduce<number>((a, b) => a + (b ?? 0), 0);
   const bump = (r: RoleId, d: number) => setCounts((c) => ({ ...c, [r]: Math.max(0, Math.min(5, (c[r] ?? 0) + d)) }));
   const activeSquad = SQUADS.find((s) => sameCounts(fromSquad(s.id), counts))?.id ?? null;
 

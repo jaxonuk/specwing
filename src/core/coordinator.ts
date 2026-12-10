@@ -29,6 +29,8 @@ import {
   deliverLocalPatch, deliverPullRequest, deliverLocalStaging, findPullRequest, parseGitHubRemote, importIssue, stagingFor, stopAllStaging,
 } from './delivery.ts';
 import { killAllOwned, run } from './proc.ts';
+import { managerPrompt, parsePlan, heuristicPlan, type RoutePlan } from './office.ts';
+import { EMPTY_WORKSPACE, EMPTY_CATALOG, OFFICE_PACKS, applyCatalog, type OfficeMessage, type OfficeState, type StudioCatalog, type WorkspaceProfile, type WorkspaceKind } from '../shared/office.ts';
 
 export const TERMINAL: Task['status'][] = ['delivered', 'failed', 'canceled'];
 const WAITING: Task['status'][] = ['awaiting_decision', 'blocked', 'paused', 'interrupted'];
@@ -129,6 +131,27 @@ export class Coordinator {
       }
       this.store.setSetting('permissions_v2', true);
     }
+    applyCatalog(this.catalog());
+    this.ensureManager();
+    if (!this.store.getSetting('names_en_v1', false)) {
+      // Default names are English now: rename members who still have an old Vietnamese default.
+      const OLD: Record<string, string[]> = {
+        analyst: ['Linh'], project_manager: ['Minh'], developer: ['Khoa', 'Mai'], qa: ['Trang'], reviewer: ['Huy'], reporter: ['Vy'],
+        designer: ['Ngân'], graphic: ['Thảo'], motion: ['Phong'], writer: ['Hà'], data: ['Tuấn'], devops: ['Đức'],
+      };
+      const taken = new Set(this.store.listWorkers(true).map((w) => w.name));
+      for (const w of this.store.listWorkers(true)) {
+        if (!OLD[w.role]?.includes(w.name)) continue;
+        const name = ROLE_BY_ID[w.role]?.names.find((n) => !taken.has(n));
+        if (!name) continue;
+        taken.add(name);
+        this.store.saveWorker({ ...w, name });
+      }
+      this.store.setSetting('names_en_v1', true);
+    }
+    // A manager turn that was thinking when the app stopped will never finish.
+    const thread = this.thread();
+    if (thread.some((m) => m.pending)) this.saveThread(thread.map((m) => (m.pending ? { ...m, pending: false, text: m.text || 'I lost my train of thought when Specwing closed. Could you say that again?' } : m)));
     const recovered = await this.recover();
     for (const j of this.store.listJobs(500)) {
       if (j.status === 'running') this.store.updateJob(j.id, { status: 'failed', summary: 'Specwing stopped while this job was running. Start it again.', endedAt: nowIso() });
@@ -311,7 +334,7 @@ export class Coordinator {
     const team = this.workersFor(t);
     for (const role of ['analyst', 'developer', 'reviewer'] as RoleId[]) {
       const w = team[role];
-      const problem = w ? capabilityMismatch(w, role, project.id) : `No active ${ROLE_TEMPLATES[role].name} is configured.`;
+      const problem = w ? capabilityMismatch(w, role, project.id) : `No active ${ROLE_BY_ID[role]?.label ?? role} is configured.`;
       if (problem) {
         this.store.addEvent(t.id, 'assigned', `Assigned · ${TARGET_LABEL[t.target]}`);
         this.setStatus(t.id, 'blocked', `${problem} Fix it on the Team page, then retry.`);
@@ -655,7 +678,7 @@ export class Coordinator {
       taskId: t.id, step: scenarioStep, workerId: worker.id, workerName: worker.name, workerVersion: worker.version, role,
       provider: conn.kind, model: worker.model, modelCertain: false, simulated: conn.kind === 'fixture', logPath,
     });
-    this.store.addEvent(t.id, 'attempt', `${worker.name} (${ROLE_TEMPLATES[role].name}) started on ${conn.label}${conn.kind === 'fixture' ? ' · simulated output' : ''}`, { attemptId, role, provider: conn.kind, workerId: worker.id });
+    this.store.addEvent(t.id, 'attempt', `${worker.name} (${ROLE_BY_ID[role]?.label ?? role}) started on ${conn.label}${conn.kind === 'fixture' ? ' · simulated output' : ''}`, { attemptId, role, provider: conn.kind, workerId: worker.id });
     const taskExtras = this.store.getSetting<Record<string, AgentLoadout>>('task_extras', {})[t.id] ?? { skills: [], mcp: [] };
     const extras = this.prepareExtras(worker, taskExtras.skills, taskExtras.mcp, writable ? cwd : null, attemptId, conn.kind);
     if (extras.skills.length || extras.mcp.length) {
@@ -857,7 +880,7 @@ export class Coordinator {
         };
         res = await this.adapter(conn.kind).run({
           task: t, role: worker.role, worker, connection: conn, worktree: cwd, writable: job.mode === 'worktree', signal,
-          prompt: P.jobPrompt(worker, job, P.rulesBlock(this.store.activeRules(project.id))) + extras.promptSuffix,
+          prompt: P.jobPrompt(worker, job, P.rulesBlock(this.store.activeRules(project.id))) + this.contextBlock(worker.id) + extras.promptSuffix,
           extras: { skills: extras.skills, mcp: extras.mcp, mcpConfigPath: extras.mcpConfigPath, deniedTools: extras.deniedTools },
           onProviderCallStarted: () => undefined,
           onEvent: (e) => log(e.text),
@@ -918,6 +941,218 @@ export class Coordinator {
     };
   }
 
+
+  // ======================================================================= the office: manager, workspace, memory
+
+  /** Every office has a manager. Created once; the owner can rename it or change its connection. */
+  ensureManager(): Worker {
+    const existing = this.store.listWorkers(true).find((w) => w.role === 'manager' && !w.archived);
+    if (existing) return existing;
+    const def = ROLE_BY_ID.manager;
+    return this.store.saveWorker({
+      id: 'wrk_manager', name: 'Wing', role: 'manager', instructions: def.instructions, connectionId: this.defaultConnection() ?? 'conn_fixture',
+      model: null, active: true, archived: false, operations: [...def.operations], projectScope: null, version: 1,
+    });
+  }
+
+  workspaceProfile(): WorkspaceProfile {
+    return { ...EMPTY_WORKSPACE, ...this.store.getSetting<Partial<WorkspaceProfile>>('workspace_profile', {}) };
+  }
+
+  setWorkspaceProfile(p: Partial<WorkspaceProfile>): WorkspaceProfile {
+    const kinds: WorkspaceKind[] = OFFICE_PACKS.map((p) => p.kind);
+    const prev = this.workspaceProfile();
+    const next: WorkspaceProfile = {
+      name: String(p.name ?? prev.name).slice(0, 80),
+      kind: kinds.includes(p.kind as WorkspaceKind) ? (p.kind as WorkspaceKind) : prev.kind,
+      owner: String(p.owner ?? prev.owner).slice(0, 60),
+      about: String(p.about ?? prev.about).slice(0, 600),
+      setupDone: p.setupDone === undefined ? prev.setupDone : Boolean(p.setupDone),
+    };
+    this.store.setSetting('workspace_profile', next);
+    return next;
+  }
+
+  /** A new, empty workspace folder (a Git repository) for owners who do not have one yet. */
+  async createWorkspace(name: string): Promise<Project> {
+    const label = String(name ?? '').trim().slice(0, 80) || 'My workspace';
+    let root = this.dir('workspaces', slugify(label, 40) || 'workspace');
+    for (let i = 2; existsSync(root); i++) root = this.dir('workspaces', `${slugify(label, 36) || 'workspace'}-${i}`);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(path.join(root, 'README.md'), `# ${label}\n\nWork made by the ${label} team in Specwing. Each member works on its own branch; finished work lands here.\n`);
+    await G.git(root, ['init', '-q', '-b', 'main']);
+    await G.git(root, ['add', '-A']);
+    await G.git(root, ['commit', '-q', '-m', 'Start workspace'], {
+      env: { GIT_AUTHOR_NAME: 'Specwing', GIT_AUTHOR_EMAIL: 'workspace@specwing.local', GIT_COMMITTER_NAME: 'Specwing', GIT_COMMITTER_EMAIL: 'workspace@specwing.local' },
+    });
+    return this.store.upsertProject({ name: label, root, baseBranch: 'main', remoteUrl: null, isSample: false, teamPreset: null });
+  }
+
+  catalog(): StudioCatalog {
+    return { ...EMPTY_CATALOG, ...this.store.getSetting<Partial<StudioCatalog>>('studio_catalog', {}) };
+  }
+
+  /** Save the owner's departments, roles and use cases. Unknown fields are dropped; text is clipped. */
+  setCatalog(input: Partial<StudioCatalog>): StudioCatalog {
+    const t = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+    const id = (v: unknown) => (typeof v === 'string' && /^[a-z][a-z0-9_]{1,29}$/.test(v) ? v : null);
+    const list = (v: unknown, n: number, each: number) => (Array.isArray(v) ? v.slice(0, n).map((x) => String(x).slice(0, each)).filter(Boolean) : undefined);
+    const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+    const departments = (Array.isArray(input.departments) ? input.departments : []).slice(0, 30).flatMap((d) => {
+      const i = id(d?.id);
+      return i ? [{ id: i, label: t(d.label, 40), blurb: t(d.blurb, 160), color: color(d.color), hidden: d.hidden === true ? true : undefined }] : [];
+    });
+    const roles = (Array.isArray(input.roles) ? input.roles : []).slice(0, 80).flatMap((r) => {
+      const i = id(r?.id);
+      if (!i) return [];
+      return [{
+        id: i, label: t(r.label, 60), title: t(r.title, 40), department: id(r.department) ?? undefined, color: color(r.color), blurb: t(r.blurb, 200),
+        instructions: t(r.instructions, 8000), operations: list(r.operations, 12, 20), skills: list(r.skills, 20, 60), mcp: list(r.mcp, 20, 60),
+        names: list(r.names, 10, 40), keywords: list(r.keywords, 40, 40), hidden: r.hidden === true ? true : undefined,
+      }];
+    });
+    const packs = (Array.isArray(input.packs) ? input.packs : []).slice(0, 30).flatMap((p) => {
+      const k = id(p?.kind);
+      return k ? [{ kind: k, label: t(p.label, 60), blurb: t(p.blurb, 200), icon: t(p.icon, 20), roles: list(p.roles, 20, 30) }] : [];
+    });
+    const next: StudioCatalog = { departments, roles, packs };
+    this.store.setSetting('studio_catalog', next);
+    applyCatalog(next);
+    return next;
+  }
+
+  memory(): Record<string, string[]> {
+    return this.store.getSetting<Record<string, string[]>>('agent_memory', {});
+  }
+
+  setMemory(workerId: string, notes: string[]): string[] {
+    const all = this.memory();
+    const clean = notes.map((n) => String(n).trim().slice(0, 300)).filter(Boolean).slice(0, 40);
+    if (clean.length) all[workerId] = clean;
+    else delete all[workerId];
+    this.store.setSetting('agent_memory', all);
+    return clean;
+  }
+
+  /** Workspace context and the member's own notes, appended to every job prompt. */
+  private contextBlock(workerId: string): string {
+    const ws = this.workspaceProfile();
+    const notes = this.memory()[workerId] ?? [];
+    const parts: string[] = [];
+    if (ws.name || ws.about) parts.push(`You work for ${ws.name || 'this workspace'}${ws.about ? `: ${ws.about}` : '.'}`);
+    if (notes.length) parts.push(`Notes you keep (your memory):\n${notes.map((n) => `- ${n}`).join('\n')}`);
+    return parts.length ? `\n\n${parts.join('\n\n')}` : '';
+  }
+
+  private thread(): OfficeMessage[] {
+    return this.store.getSetting<OfficeMessage[]>('office_thread', []);
+  }
+
+  private saveThread(t: OfficeMessage[]) {
+    this.store.setSetting('office_thread', t.slice(-300));
+  }
+
+  private patchMessage(id: string, patch: Partial<OfficeMessage>) {
+    this.saveThread(this.thread().map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  }
+
+  officeState(): OfficeState {
+    const manager = this.store.listWorkers(true).find((w) => w.role === 'manager' && !w.archived) ?? null;
+    return {
+      managerId: manager?.id ?? null,
+      workspace: this.workspaceProfile(),
+      thread: this.thread().slice(-120),
+      memory: this.memory(),
+      reviewed: this.store.getSetting<string[]>('office_reviewed', []),
+      catalog: this.catalog(),
+    };
+  }
+
+  markReviewed(jobIds: string[]) {
+    const prev = this.store.getSetting<string[]>('office_reviewed', []);
+    this.store.setSetting('office_reviewed', [...new Set([...prev, ...jobIds.map(String)])].slice(-500));
+  }
+
+  clearThread() {
+    this.saveThread([]);
+  }
+
+  /** The owner says something to the manager. Returns at once; the reply arrives in the thread. */
+  officeSend(input: { text: string; projectId?: string | null }): OfficeMessage[] {
+    const text = String(input.text ?? '').trim().slice(0, 8000);
+    if (!text) throw new Error('Say something to your manager.');
+    const manager = this.ensureManager();
+    const project = (input.projectId && this.store.getProject(input.projectId)) || this.store.listProjects()[0] || null;
+    const owner: OfficeMessage = { id: newId('msg'), at: nowIso(), from: 'owner', text, projectId: project?.id ?? null, pending: false, handoffs: [], ask: null, simulated: false };
+    const reply: OfficeMessage = { id: newId('msg'), at: nowIso(), from: 'manager', text: '', projectId: project?.id ?? null, pending: true, handoffs: [], ask: null, simulated: false };
+    const history = this.thread();
+    this.saveThread([...history, owner, reply]);
+    void this.routeOwnerMessage(manager, project, history, text, reply.id).catch((e) => {
+      this.patchMessage(reply.id, { pending: false, text: `I could not route that: ${clip(redact((e as Error).message), 400)}` });
+    });
+    return this.thread();
+  }
+
+  /** The owner picks a choice the manager asked about. */
+  officeAnswer(input: { messageId: string; answer: string }): OfficeMessage[] {
+    const msg = this.thread().find((m) => m.id === input.messageId);
+    if (!msg?.ask) throw new Error('That question is gone.');
+    const answer = String(input.answer ?? '').trim().slice(0, 2000);
+    if (!answer) throw new Error('Pick an answer.');
+    this.patchMessage(msg.id, { ask: { ...msg.ask, answer } });
+    return this.officeSend({ text: `${msg.ask.question} → ${answer}`, projectId: msg.projectId });
+  }
+
+  private async routeOwnerMessage(manager: Worker, project: Project | null, history: OfficeMessage[], text: string, replyId: string) {
+    const team = this.store.listWorkers().filter((w) => w.active && !w.archived && w.role !== 'manager');
+    const busy = new Set(this.store.listJobs(200).filter((j) => j.status === 'running').map((j) => j.workerId));
+    for (const a of this.activity()) busy.add(a.workerId);
+    const ws = this.workspaceProfile();
+    const conn = this.store.getConnection(manager.connectionId);
+    let plan: RoutePlan | null = null;
+    let simulated = true;
+    if (conn && conn.kind !== 'fixture' && project) {
+      const res = await this.adapter(conn.kind).run({
+        task: {
+          id: replyId, projectId: project.id, title: 'Route the owner\'s request', brief: text, issueUrl: null, target: 'local_patch', status: 'planning', baseSha: null, branch: null,
+          worktree: project.root, candidateSha: null, repairRounds: 0, maxRepairRounds: 0, nextAction: null, currentOwner: manager.name, policyVersion: null, createdAt: nowIso(), updatedAt: nowIso(),
+        },
+        role: 'project_manager', worker: manager, connection: conn, worktree: project.root, writable: false, signal: new AbortController().signal,
+        prompt: managerPrompt({ manager, workspace: ws, team, busy, history, message: text, memory: this.memory()[manager.id] ?? [] }),
+        extras: { skills: [], mcp: [], mcpConfigPath: null, deniedTools: [] },
+        onProviderCallStarted: () => undefined,
+        onEvent: (e) => this.opts.onLog?.(replyId, e.text.endsWith('\n') ? e.text : `${e.text}\n`, { workerId: manager.id }),
+      });
+      if (res.status === 'ok') {
+        plan = parsePlan(res.summary, team) ?? { reply: clip(res.summary, 3000), assignments: [], ask: null };
+        simulated = false;
+      } else {
+        plan = heuristicPlan(text, team, busy, ws.owner);
+        plan.reply = `(${manager.name} could not reach ${conn.label}: ${clip(res.summary, 160)}) ${plan.reply}`;
+      }
+    } else {
+      await sleep(Number(process.env.SPECWING_JOB_PACE ?? 600));
+      plan = heuristicPlan(text, team, busy, ws.owner);
+      if (!project && plan.assignments.length) {
+        plan = { reply: 'Open or create a workspace folder first, so the team has somewhere to put the work.', assignments: [], ask: null };
+      }
+    }
+    const handoffs: OfficeMessage['handoffs'] = [];
+    for (const a of plan.assignments) {
+      const w = team.find((x) => x.id === a.workerId)!;
+      try {
+        const job = await this.startJob({ workerId: w.id, projectId: project!.id, prompt: a.brief, title: a.title || null });
+        handoffs.push({ workerId: w.id, workerName: w.name, title: job.title, jobId: job.id, error: null });
+      } catch (e) {
+        handoffs.push({ workerId: w.id, workerName: w.name, title: a.title || deriveTitle(a.brief), jobId: null, error: clip((e as Error).message, 200) });
+      }
+    }
+    this.patchMessage(replyId, {
+      pending: false, text: plan.reply, handoffs, simulated,
+      ask: plan.ask ? { question: plan.ask.question, choices: plan.ask.choices, answer: null } : null,
+    });
+    this.opts.notify?.({ taskId: replyId, title: `${manager.name}`, body: clip(plan.reply, 120) });
+  }
 
   // ======================================================================= permissions & profiles
 
@@ -1389,6 +1624,7 @@ export class Coordinator {
       connections: this.store.listConnections(),
       jobs: this.store.listJobs(40),
       activity: this.activity(),
+      office: this.officeState(),
       loadouts: this.loadouts(),
       profiles: this.profiles(),
       defaultConnection: this.defaultConnection(),
@@ -1443,7 +1679,7 @@ export class Coordinator {
     const taken = new Set(this.store.listWorkers(true).filter((w) => !w.archived).map((w) => w.name));
     const hired = rolesWorkers(list, conn.id, taken).map((w) => this.store.saveWorker(w));
     hired.forEach((w, i) => {
-      const def = ROLE_BY_ID[w.role];
+      const def = ROLE_BY_ID[w.role]!;
       this.setLoadout(w.id, { skills: def.skills.filter((x) => installed.has(x)), mcp: def.mcp.filter((x) => enabledMcp.has(x)) });
       this.setProfile(w.id, { title: def.title, skin: (i * 2 + w.name.length) % 6, hair: (i * 3 + w.name.length) % 8, hairStyle: i % 4 });
     });

@@ -120,6 +120,15 @@ const METHODS: Record<string, (p: any) => unknown> = {
   exportJobPatch: (p: { id: string }) => coordinator.exportJobPatch(String(p.id)),
   setProfile: (p) => coordinator.setProfile(String(p.workerId), p.profile ?? {}),
   dashboard: () => coordinator.dashboard(),
+  // the office
+  officeSend: (p) => coordinator.officeSend({ text: String(p.text ?? ''), projectId: p.projectId ? String(p.projectId) : null }),
+  officeAnswer: (p) => coordinator.officeAnswer({ messageId: String(p.messageId), answer: String(p.answer ?? '') }),
+  officeClear: () => coordinator.clearThread(),
+  setWorkspace: (p) => coordinator.setWorkspaceProfile(p.profile ?? {}),
+  createWorkspace: (p) => coordinator.createWorkspace(String(p.name ?? '')),
+  setCatalog: (p) => coordinator.setCatalog(p.catalog ?? {}),
+  setMemory: (p) => coordinator.setMemory(String(p.workerId), Array.isArray(p.notes) ? p.notes.map(String) : []),
+  markReviewed: (p) => coordinator.markReviewed(Array.isArray(p.ids) ? p.ids.map(String) : []),
   // app settings
   getAppSettings: () => coordinator.store.getSetting('app_settings', {}),
   setAppSettings: (p) => coordinator.store.setSetting('app_settings', { ...coordinator.store.getSetting<Record<string, unknown>>('app_settings', {}), ...(p.settings ?? {}) }),

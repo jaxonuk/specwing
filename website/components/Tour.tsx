@@ -57,7 +57,7 @@ export default function Tour() {
   return (
     <section className="tour wrap" id="tour" ref={secRef}>
       <div>
-        <SplitHeading text="One ticket in. One proven change out." />
+        <SplitHeading text="A tour of the studio." />
         <p className="lead reveal">Describe the work and where it should land. Specwing runs everything after that and only interrupts you when a decision is genuinely yours.</p>
       </div>
       <div className={`tabs${running ? '' : ' is-paused'}`} role="tablist" aria-label="Product tour" onKeyDown={onKey} {...hold}>
