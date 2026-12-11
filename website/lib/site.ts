@@ -17,13 +17,16 @@ export const SITE = {
   ]
 };
 
-export const VERSION = '0.2.0';
+export const VERSION: string = '0.3.0';
+// The newest installer actually committed to release/<build>/ on main. Download links use this, not VERSION,
+// so they never point at a folder that does not exist yet (that gave a 404). Raise it when release/<version>/ is pushed.
+export const BUILD: string = '0.1.0';
 const REPO = 'https://github.com/jaxonuk/specwing';
-// Builds are committed to release/<version>/ on main and served through GitHub's raw links.
-const R = `${REPO}/raw/refs/heads/main/release/${VERSION}`;
+// Builds are committed to release/<build>/ on main and served through GitHub's raw links.
+const R = `${REPO}/raw/refs/heads/main/release/${BUILD}`;
 export const DOWNLOADS = {
-  installer: `${R}/Specwing-${VERSION}-win-x64-setup.exe`,
-  portable: `${R}/Specwing-${VERSION}-win-x64-portable.exe`,
+  installer: `${R}/Specwing-${BUILD}-win-x64-setup.exe`,
+  portable: `${R}/Specwing-${BUILD}-win-x64-portable.exe`,
   // Copy from release/<version>/release-manifest.json after "pnpm package".
   installerSha: '',
   portableSha: ''

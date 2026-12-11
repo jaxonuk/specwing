@@ -128,6 +128,17 @@ export const PRICING_FAQ = [
 /* ---------------- changelog ---------------- */
 export const CHANGELOG = [
   {
+    version: '0.3.0', date: '2026-12-11', title: 'Website polish',
+    items: [
+      'The headline and section titles no longer cut off the bottom of letters like g and p.',
+      'On phones, the top bar keeps the theme switch, Download and menu together, and Download turns into an icon on small screens so nothing overflows.',
+      'The top bar turns more solid as you scroll, so the page no longer shows through it.',
+      'Comparison tables on the home and pricing pages become easy-to-read cards on phones instead of scrolling sideways.',
+      'The “2 months free” label on the pricing switch is readable when Yearly is selected.',
+      'Download buttons point to the newest installer that is published, so they no longer lead to a missing file.'
+    ]
+  },
+  {
     version: '0.2.0', date: '2026-12-10', title: 'Specwing Studio',
     items: [
       'Specwing becomes Specwing Studio: one manager and a whole AI team for any kind of work, not only code.',

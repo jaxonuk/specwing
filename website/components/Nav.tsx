@@ -50,9 +50,9 @@ export default function Nav() {
           ))}
         </div>
         <ThemeToggle />
-        <Link href="/#download" className="btn btn--primary btn--sm nav__cta">
+        <Link href="/#download" className="btn btn--primary btn--sm nav__cta" aria-label="Download">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
-          Download
+          <span className="nav__cta-label">Download</span>
         </Link>
         <button type="button" className="nav__menu" aria-expanded={open} aria-controls="nav-links" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
           <span /><span />

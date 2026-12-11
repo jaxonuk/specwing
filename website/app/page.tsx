@@ -10,7 +10,7 @@ import Faq from '@/components/Faq';
 import SplitHeading from '@/components/SplitHeading';
 import JsonLd from '@/components/JsonLd';
 import { CASES, COMPARE, CUSTOMIZE, FAQ, PRINCIPLES, PROVIDERS, ROOMS, STEPS } from '@/lib/content';
-import { DOWNLOADS, SITE, SITE_URL, VERSION } from '@/lib/site';
+import { BUILD, DOWNLOADS, SITE, SITE_URL, VERSION } from '@/lib/site';
 
 export const metadata = {
   title: { absolute: 'Specwing Studio — Your AI team, in one studio' },
@@ -195,11 +195,11 @@ export default function Home() {
       <section className="compare wrap">
         <SplitHeading text="A chat does one thing. A studio runs the work." />
         <div className="table reveal">
-          <table>
+          <table className="table--stack" style={{ ['--cols' as string]: 2 }}>
             <thead><tr><th scope="col"><span className="sr">Question</span></th><th scope="col">One AI chat</th><th scope="col" className="us">Specwing Studio</th></tr></thead>
             <tbody>
               {COMPARE.map((r) => (
-                <tr key={r.q}><th scope="row">{r.q}</th><td>{r.a}</td><td className="us">{r.b}</td></tr>
+                <tr key={r.q}><th scope="row">{r.q}</th><td data-label="One AI chat">{r.a}</td><td className="us" data-label="Specwing Studio">{r.b}</td></tr>
               ))}
             </tbody>
           </table>
@@ -219,7 +219,7 @@ export default function Home() {
               <a href={DOWNLOADS.installer} className="btn btn--primary btn--lg magnetic"><WinLogo />Download installer</a>
               <a href={DOWNLOADS.portable} className="btn btn--ghost btn--lg">Portable .exe</a>
             </div>
-            <p className="fine">Free during the beta · Windows 11 x64 · Git for Windows required · v{VERSION}</p>
+            <p className="fine">Free during the beta · Windows 11 x64 · Git for Windows required · v{VERSION}{BUILD !== VERSION ? ` · installer v${BUILD}` : ''}</p>
           </div>
           <div className="cta__art"><Shot src="/assets/app-open.webp" alt="" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 560px" /></div>
         </div>

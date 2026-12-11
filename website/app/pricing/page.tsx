@@ -58,11 +58,11 @@ export default function PricingPage() {
       <section className="wrap compare-plans">
         <SplitHeading text="Compare plans" />
         <div className="table reveal">
-          <table>
+          <table className="table--stack" style={{ ['--cols' as string]: 3 }}>
             <thead><tr><th scope="col"><span className="sr">Feature</span></th><th scope="col">Free</th><th scope="col" className="us">Pro</th><th scope="col">Max</th></tr></thead>
             <tbody>
               {ROWS.map(([f, a, b, c]) => (
-                <tr key={f}><th scope="row">{f}</th><td>{a}</td><td className="us">{b}</td><td>{c}</td></tr>
+                <tr key={f}><th scope="row">{f}</th><td data-label="Free">{a}</td><td className="us" data-label="Pro">{b}</td><td data-label="Max">{c}</td></tr>
               ))}
             </tbody>
           </table>

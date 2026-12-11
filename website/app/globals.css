@@ -734,3 +734,47 @@ html[data-theme="dark"] .plan__flag{color:#16152A}
 html[data-theme="dark"] .release__tag{background:rgba(143,137,255,.12);border-color:rgba(143,137,255,.3)}
 html[data-theme="dark"] .footer__partner img{background:#fff}
 html[data-theme="dark"] kbd{background:var(--slate-2);color:var(--ink)}
+
+/* ================= 0.3 UI fixes ================= */
+/* Hero headline: the clipped gradient line no longer cuts off descenders (g, p, y). */
+.hero__title .line{padding-bottom:.16em;margin-bottom:-.08em}
+.hero__title .shine{padding-bottom:.14em;margin-bottom:-.14em}
+/* Section headings: the same for words painted with a gradient in dark mode. */
+.split .w{padding-bottom:.12em;margin-bottom:-.12em}
+
+/* Nav: a calmer, more solid bar once the page scrolls, so content does not show through. */
+.nav.is-scrolled{background:rgba(255,255,255,.93)}
+html[data-theme="dark"] .nav.is-scrolled{background:rgba(26,25,48,.93)}
+@media (max-width:900px){
+  /* Theme switch, Download and menu sit together on the right instead of Download floating in the middle. */
+  .nav__row{gap:10px}
+  .nav .btn,.nav__cta{margin-left:0}
+  .theme-toggle{margin-right:0}
+  .nav__menu{margin-left:0}
+}
+@media (max-width:480px){
+  /* Small phones: Download becomes an icon button so the bar never overflows. */
+  .nav__cta{padding:0;width:44px;height:44px;justify-content:center}
+  .nav__cta-label{display:none}
+  .theme-toggle{width:44px;height:44px}
+  .nav__logo img{height:22px}
+}
+
+/* Billing switch: "2 months free" stays readable on the selected (dark) half. */
+.billing button[aria-checked="true"] em{color:#7FE0B0}
+html[data-theme="dark"] .billing button[aria-checked="true"] em{color:#127A4B}
+
+/* Comparison tables: on phones each row becomes a card, so no column hides off-screen. */
+@media (max-width:640px){
+  .table{overflow:visible}
+  table.table--stack{min-width:0}
+  .table--stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .table--stack tbody tr{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:8px;padding:16px}
+  .table--stack tbody tr:first-child{border-top:0}
+  .table--stack tbody th{grid-column:1/-1;width:auto;padding:0 2px 4px;font-size:15px;line-height:1.4}
+  .table--stack td{padding:10px 12px;border-radius:10px;background:var(--slate-2);font-size:14px;line-height:1.45}
+  .table--stack td.us{background:rgba(91,85,224,.08)}
+  html[data-theme="dark"] .table--stack td.us{background:rgba(143,137,255,.12)}
+  .table--stack td::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text3)}
+  .table--stack td.us::before{color:var(--cobalt)}
+}
