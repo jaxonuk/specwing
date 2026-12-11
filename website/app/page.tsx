@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Shot from '@/components/Shot';
 import Link from 'next/link';
 import Wing from '@/components/Wing';
 import HandoffCard from '@/components/HandoffCard';
@@ -86,7 +86,7 @@ export default function Home() {
           </div>
           <Wing><HandoffCard /></Wing>
           <figure className="shot shot--app hero__shot load" style={{ ['--d' as string]: '1s' }}>
-            <Image src="/assets/app-studio.webp" alt="Specwing Studio: an isometric office with a card over each department, the manager’s glass office in the middle and the Needs you board on the right" width={1600} height={1000} sizes="(max-width: 1200px) 100vw, 1160px" priority />
+            <Shot src="/assets/app-studio.webp" alt="Specwing Studio: an isometric office with a card over each department, the manager’s glass office in the middle and the Needs you board on the right" width={1600} height={1000} sizes="(max-width: 1200px) 100vw, 1160px" priority />
           </figure>
         </div>
       </section>
@@ -104,7 +104,7 @@ export default function Home() {
           ))}
         </ol>
         <figure className="shot shot--wide reveal">
-          <Image src="/assets/app-setup.webp" alt="Choosing the starter team: Wing is always on, suggested roles are ticked, and each card shows what it uses" width={1600} height={1000} sizes="(max-width: 1200px) 100vw, 1160px" />
+          <Shot src="/assets/app-setup.webp" alt="Choosing the starter team: Wing is always on, suggested roles are ticked, and each card shows what it uses" width={1600} height={1000} sizes="(max-width: 1200px) 100vw, 1160px" />
           <figcaption>Pick who joins on day one. Wing suggests a starter team for your kind of work; you can hire more any time.</figcaption>
         </figure>
         <ul className="rooms reveal" aria-label="Departments">
@@ -133,7 +133,7 @@ export default function Home() {
             ))}
           </ul>
           <figure className="shot reveal" data-speed="-0.03">
-            <Image src="/assets/app-customize.webp" alt="Customize studio: editing a role’s name, department, color, brief, routing words and access" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 640px" />
+            <Shot src="/assets/app-customize.webp" alt="Customize studio: editing a role’s name, department, color, brief, routing words and access" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 640px" />
           </figure>
         </div>
       </section>
@@ -164,13 +164,13 @@ export default function Home() {
         <div className="bento">
           <article className="card card--wide reveal">
             <div className="card__text"><h3>Tasks and Pulse</h3><p>Every piece of work by where it stands, and what each teammate produced, changed and cost. Figures come from what your AI provider reported for each run.</p></div>
-            <Image src="/assets/app-tasks.webp" alt="Task board with Working on it, Waiting on you, Done and Stopped columns" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 480px" />
+            <Shot src="/assets/app-tasks.webp" alt="Task board with Working on it, Waiting on you, Done and Stopped columns" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 480px" />
           </article>
           <article className="card reveal" style={{ ['--d' as string]: '.08s' }}><h3>Needs you</h3><p>Questions, decisions, failed runs and finished work in one column, filtered by department. Pick a numbered choice, take the recommended one or write your own answer.</p></article>
           <article className="card reveal"><h3>A memory per teammate</h3><p>Short notes each member reads before every job: your brand color, the names of your products, how you like things done.</p></article>
           <article className="card card--wide reveal" style={{ ['--d' as string]: '.08s' }}>
             <div className="card__text"><h3>Hire in four steps</h3><p>Who, the job, their access, a face. Choose a ready role or describe a new one, and decide exactly what each person may touch.</p></div>
-            <Image src="/assets/app-hire.webp" alt="Hire wizard with departments on the left and role cards" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 480px" />
+            <Shot src="/assets/app-hire.webp" alt="Hire wizard with departments on the left and role cards" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 480px" />
           </article>
           <article className="card reveal"><h3>Permissions that hold</h3><p>Start from Viewer, Reviewer, Contributor, Maintainer or Admin. Specwing enforces them: tools are withheld, and files deleted without permission come back before commit.</p></article>
           <article className="card reveal" style={{ ['--d' as string]: '.08s' }}><h3>Skills &amp; MCP</h3><p>Install skills from the catalog, a Git URL or a folder. Switch on Playwright, Context7 or your own MCP servers, and give each teammate their own loadout.</p></article>
@@ -221,7 +221,7 @@ export default function Home() {
             </div>
             <p className="fine">Free during the beta · Windows 11 x64 · Git for Windows required · v{VERSION}</p>
           </div>
-          <div className="cta__art"><Image src="/assets/app-open.webp" alt="" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 560px" /></div>
+          <div className="cta__art"><Shot src="/assets/app-open.webp" alt="" width={1600} height={1000} sizes="(max-width: 900px) 100vw, 560px" /></div>
         </div>
       </section>
     </>

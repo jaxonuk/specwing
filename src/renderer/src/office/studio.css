@@ -220,3 +220,54 @@
 
 /* modals sit on a soft lavender veil in daylight */
 :root[data-theme='light'] .modal-back, :root[data-theme='light'] .jd-back { background: rgba(44, 38, 100, 0.22); backdrop-filter: blur(2px); }
+
+/* ---------------------------------------------------------------- night: the same studio after dark */
+:root[data-theme='dark'] {
+  --bg: #121120;
+  --bg-1: #1a1930;
+  --bg-2: #201f38;
+  --bg-3: #2a2846;
+  --bg-4: #34325a;
+  --line: #2a2843;
+  --line-2: #3a3858;
+  --text: #eeedfb;
+  --text-2: #b3b0d3;
+  --text-3: #817ea6;
+  --cobalt: #8f89ff;
+  --cobalt-2: #a7a2ff;
+  --cobalt-bg: rgba(143, 137, 255, 0.14);
+  --cobalt-line: rgba(143, 137, 255, 0.45);
+  --ink: #eeedfb;
+  --red: #ff6b70;
+  --red-bg: rgba(255, 107, 112, 0.14);
+  --green: #4cc38a;
+  --green-bg: rgba(76, 195, 138, 0.14);
+  --amber: #f0b45f;
+  --amber-bg: rgba(240, 180, 95, 0.14);
+  --glass: rgba(26, 25, 48, 0.92);
+  --glass-line: rgba(200, 195, 255, 0.10);
+  --shadow-soft: 0 12px 34px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+:root[data-theme='dark'] .btn { border-radius: 9px; border-color: var(--line-2); background: var(--bg-2); }
+:root[data-theme='dark'] .btn:hover:not(:disabled) { background: var(--bg-3); }
+:root[data-theme='dark'] .btn-primary { background: var(--ink); border-color: var(--ink); color: #16152a; }
+:root[data-theme='dark'] .btn-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
+:root[data-theme='dark'] .btn-ghost { background: transparent; border-color: transparent; }
+:root[data-theme='dark'] .bar-tabs button.on { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+:root[data-theme='dark'] .ofc { background: radial-gradient(ellipse at 50% 45%, #1f1d38, var(--bg) 70%); }
+:root[data-theme='dark'] .pod-card { box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+:root[data-theme='dark'] .pod-card:hover { box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55); }
+:root[data-theme='dark'] .pod-size { background: #5b4a14; color: #fde68a; }
+:root[data-theme='dark'] .nametag rect { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
+:root[data-theme='dark'] .need { box-shadow: none; }
+:root[data-theme='dark'] .needs { background: #161528; }
+:root[data-theme='dark'] .opt-row.on .radio::after { background: var(--ink); }
+:root[data-theme='dark'] .tag.solid { background: var(--bg-3); }
+:root[data-theme='dark'] .tag.solid::before { background: var(--cobalt); }
+:root[data-theme='dark'] .setup.v2 { background: radial-gradient(ellipse at 70% 50%, #1f1d38, var(--bg) 70%); }
+:root[data-theme='dark'] .setup-card { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+:root[data-theme='dark'] .mgr-hello .msg-av { background: #2f2c55; }
+:root[data-theme='dark'] .msg-owner .msg-bubble { background: #4b45c9; }
+:root[data-theme='dark'] .modal-back, :root[data-theme='dark'] .jd-back { background: rgba(5, 4, 14, 0.6); }
+:root[data-theme='dark'] .ofc-dock .cmp .btn-primary:not(:disabled) { color: #16152a; }

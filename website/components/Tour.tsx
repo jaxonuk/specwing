@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import Shot from '@/components/Shot';
 import { TOUR } from '@/lib/content';
 import SplitHeading from './SplitHeading';
 
@@ -83,8 +84,9 @@ export default function Tour() {
           <div className="chrome" aria-hidden="true"><span /><span /><span /></div>
           <div className="window__shots">
             {TOUR.map((x, i) => (
-              <Image key={x.img} src={x.img} alt={i === cur ? x.alt : ''} width={x.w} height={x.h}
-                className={i === cur ? 'is-on' : undefined} priority={i === 0} sizes="(max-width: 900px) 100vw, 760px" />
+              x.img.startsWith('/assets/app-')
+                ? <Shot key={x.img} src={x.img} alt={i === cur ? x.alt : ''} width={x.w} height={x.h} className={i === cur ? 'is-on' : undefined} priority={i === 0} sizes="(max-width: 900px) 100vw, 760px" />
+                : <Image key={x.img} src={x.img} alt={i === cur ? x.alt : ''} width={x.w} height={x.h} className={i === cur ? 'is-on' : undefined} priority={i === 0} sizes="(max-width: 900px) 100vw, 760px" />
             ))}
           </div>
         </div>

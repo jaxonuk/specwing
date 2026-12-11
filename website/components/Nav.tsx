@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV } from '@/lib/content';
+import ThemeToggle from '@/components/ThemeToggle';
 
 export default function Nav() {
   const pathname = usePathname();
@@ -38,7 +39,8 @@ export default function Nav() {
     <header className={`nav${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`}>
       <nav className="wrap nav__row" aria-label="Main">
         <Link href="/" className="nav__logo" aria-label="Specwing home">
-          <img src="/assets/lockup-ink.svg" alt="Specwing" width={147} height={24} />
+          <img className="only-light" src="/assets/lockup-ink.svg" alt="Specwing" width={147} height={24} />
+          <img className="only-dark" src="/assets/lockup-light.svg" alt="Specwing" width={147} height={24} />
         </Link>
         <div className="nav__links" id="nav-links">
           {NAV.map((n) => (
@@ -47,6 +49,7 @@ export default function Nav() {
             </Link>
           ))}
         </div>
+        <ThemeToggle />
         <Link href="/#download" className="btn btn--primary btn--sm nav__cta">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
           Download

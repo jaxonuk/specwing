@@ -245,7 +245,7 @@ export function App() {
       { id: 'accounts', label: 'AI accounts — sign in or switch', run: () => { setUi({ settingsSection: 'accounts' }); setPage('settings'); } },
       { id: 'skills', label: 'Skills and tools', run: () => openSkills() },
       { id: 'terminal', label: 'Toggle terminal', run: () => runCommand('toggle-terminal') },
-      { id: 'theme', label: `Switch to ${ui.theme === 'light' ? 'dark' : 'light'} theme`, run: () => setUi({ theme: ui.theme === 'light' ? 'dark' : 'light' }) },
+      { id: 'theme', label: `Switch to ${ui.theme === 'dark' ? 'light' : 'dark'} mode`, run: () => setUi({ theme: ui.theme === 'dark' ? 'light' : 'dark' }) },
     ];
     for (const w of snap.workers.filter((x) => !x.archived)) items.push({ id: `m-${w.id}`, label: `Member · ${w.name}`, run: () => selectMember(w.id) });
     for (const j of snap.jobs) items.push({ id: `j-${j.id}`, label: `${j.workerName} · ${j.title}`, hint: j.status, run: () => openJob(j) });
@@ -294,7 +294,7 @@ export function App() {
         <span className="grow" />
         <button className="bar-search" onClick={() => setPaletteOpen(true)}><Icon name="search" size={14} /> <span>Find anything</span> <kbd>Ctrl K</kbd></button>
         {tab !== 'office' || page ? <button className="bar-pill" onClick={() => setHire({})}><Icon name="plus" size={13} /> Hire</button> : null}
-        <button className="bar-btn" title={ui.theme === 'light' ? 'Dark theme' : 'Light theme'} onClick={() => setUi({ theme: ui.theme === 'light' ? 'dark' : 'light' })}><Icon name={ui.theme === 'light' ? 'eye' : 'sparkle'} size={15} /></button>
+        <button className="bar-btn" title={ui.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} aria-label={ui.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setUi({ theme: ui.theme === 'dark' ? 'light' : 'dark' })}><Icon name={ui.theme === 'dark' ? 'sun' : 'moon'} size={15} /></button>
         <button className={`bar-btn ${ui.terminalOpen ? 'on' : ''}`} title="Terminal" onClick={() => runCommand('toggle-terminal')}><Icon name="terminal" size={15} /></button>
         <button className={`bar-btn ${page === 'customize' ? 'on' : ''}`} title="Customize studio" onClick={() => setPage(page === 'customize' ? null : 'customize')}><Icon name="palette" size={15} /></button>
         <button className={`bar-btn ${page === 'settings' || page === 'skills' ? 'on' : ''}`} title="Settings" onClick={() => setPage(page === 'settings' ? null : 'settings')}><Icon name="gear" size={15} /></button>

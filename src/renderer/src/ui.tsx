@@ -51,6 +51,8 @@ const PATHS: Record<string, string> = {
   folder: 'M3 6h6l2 2h10v11H3z',
   menu: 'M4 7h16M4 12h16M4 17h16',
   chevron: 'M9 6l6 6-6 6',
+  sun: 'M12 12m-4 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
   'chevron-down': 'M6 9l6 6 6-6',
   agent: 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 22v-3a7 7 0 0 1 14 0v3M9 14h6',
   send: 'M4 12l16-8-6 16-2-7z',

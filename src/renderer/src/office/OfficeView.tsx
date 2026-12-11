@@ -12,7 +12,7 @@ import { IsoBox, IsoTile, OnFloor, iso, pts } from './iso';
 export const deptColor = (id: string) => DEPARTMENTS.find((d) => d.id === id)?.color ?? '#94a3b8';
 
 const PALETTE = {
-  dark: { floor: '#252a3a', grid: 'rgba(255,255,255,0.05)', sideL: '#1c2030', sideR: '#161a27', shadow: 'rgba(0,0,0,0.55)', monitor: '#3a4054', glass: 'rgba(160,170,255,0.10)', glassLine: 'rgba(170,180,255,0.55)', plate: '#f4f3fb', plateText: '#1d1b33', tint: 0.18, base: '#2b3043' },
+  dark: { floor: '#24223d', grid: 'rgba(200,190,255,0.07)', sideL: '#1b1a31', sideR: '#141327', shadow: 'rgba(0,0,0,0.6)', monitor: '#15142a', glass: 'rgba(150,140,255,0.10)', glassLine: 'rgba(170,160,255,0.50)', plate: '#eeedfb', plateText: '#1d1b33', tint: 0.5, base: '#2a2846' },
   light: { floor: '#e9e7f6', grid: 'rgba(110,100,190,0.10)', sideL: '#d8d5ee', sideR: '#c9c5e5', shadow: 'rgba(80,70,150,0.22)', monitor: '#3a3f52', glass: 'rgba(124,116,230,0.08)', glassLine: 'rgba(124,116,230,0.45)', plate: '#1d1b33', plateText: '#ffffff', tint: 0.55, base: '#ffffff' },
 };
 /** Mix a hex colour towards a base colour (white in daylight, slate at night). */
@@ -300,7 +300,7 @@ export function OfficeView(props: {
         <polygon points={pts([[F, 0, 0], [F, F, 0], [F, F, -SLAB], [F, 0, -SLAB]])} fill={C.sideR} />
         <IsoTile x={0} y={0} w={F} d={F} fill={C.floor} />
         {grid}
-        <polyline points={pts([[0, F, 0], [F, F, 0], [F, 0, 0]])} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.2} />
+        <polyline points={pts([[0, F, 0], [F, F, 0], [F, 0, 0]])} fill="none" stroke={theme === 'dark' ? 'rgba(200,190,255,0.25)' : 'rgba(255,255,255,0.55)'} strokeWidth={1.2} />
         {/* department platforms and floor plates */}
         {pods.map((p) => {
           const c = deptColor(p.dept);
@@ -308,9 +308,9 @@ export function OfficeView(props: {
             <g key={`carpet-${p.dept}-${p.x}-${p.y}`}>
               <IsoBox x={p.x} y={p.y} w={POD_W} d={p.d} h={5} color={tint(c, C.tint * 0.7, C.base)} topColor={tint(c, C.tint + 0.12, C.base)} stroke="rgba(40,30,90,0.08)" />
               <OnFloor x={p.x + 0.35} y={p.y + p.d - 0.55} z={5}>
-                <rect x={0} y={-10} width={Math.max(80, p.label.length * 6.6 + 30)} height={17} rx={4} fill={tint(c, 0.82)} stroke={tint(c, 0.4)} strokeWidth={0.8} />
+                <rect x={0} y={-10} width={Math.max(80, p.label.length * 6.6 + 30)} height={17} rx={4} fill={theme === 'dark' ? tint(c, 0.7, '#1a1930') : tint(c, 0.82)} stroke={tint(c, 0.4, C.base)} strokeWidth={0.8} />
                 <rect x={7} y={-5} width={7} height={7} rx={2} fill={c} />
-                <text x={20} y={2.6} fontSize={9.5} fontWeight={700} letterSpacing={0.8} fill="#3a3753">{p.label.toUpperCase()}</text>
+                <text x={20} y={2.6} fontSize={9.5} fontWeight={700} letterSpacing={0.8} fill={theme === 'dark' ? '#d9d6f5' : '#3a3753'}>{p.label.toUpperCase()}</text>
               </OnFloor>
             </g>
           );

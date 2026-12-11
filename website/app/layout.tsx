@@ -41,7 +41,13 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false, email: false, address: false }
 };
 
-export const viewport: Viewport = { themeColor: '#F4F3FB', colorScheme: 'light' };
+export const viewport: Viewport = {
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: '#F4F3FB' }, { media: '(prefers-color-scheme: dark)', color: '#121120' }],
+  colorScheme: 'light dark'
+};
+
+// Runs before first paint so the page never flashes the wrong theme: the visitor's choice, else their system setting.
+const themeScript = `try{var t=localStorage.getItem('sw-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}`;
 
 const org = {
   '@context': 'https://schema.org',
@@ -53,7 +59,8 @@ const org = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <JsonLd data={org} />
         <a className="skip" href="#main">Skip to content</a>
